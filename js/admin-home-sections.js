@@ -1318,6 +1318,35 @@ async function uploadBannerImage(file, bannerElement, imageHiddenInput, imagePre
       throw new Error('No se pudo determinar el índice del banner');
     }
 
+    // Sección nueva (id null): aún no existe en el servidor, así que no hay endpoint
+    // /home-sections/:id al que subir. La imagen se guarda como data URL en el campo
+    // oculto y viaja en config.banners al pulsar "Guardar Sección".
+    if (currentEditingSection.id === null) {
+      const allowedMimes = ['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp'];
+      if (!allowedMimes.includes(file.type)) {
+        throw new Error('Formato no válido. Permitidos: PNG, JPEG, SVG, WebP');
+      }
+      if (file.size > 3 * 1024 * 1024) {
+        throw new Error('Imagen muy grande (máximo 3MB)');
+      }
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+        reader.readAsDataURL(file);
+      });
+      imageHiddenInput.value = dataUrl;
+      const previewImg = imagePreview.querySelector('img');
+      if (previewImg) {
+        previewImg.src = dataUrl;
+        imagePreview.style.display = 'block';
+        imagePlaceholder.style.display = 'none';
+      }
+      updatePreview();
+      showStatus('✅ Imagen cargada (se guardará al pulsar "Guardar Sección")', 'success');
+      return;
+    }
+
     const formData = new FormData();
     formData.append('imagen', file);
 
