@@ -295,7 +295,7 @@ function renderHomeBanner(config) {
 
   const bannersHTML = banners.map((banner, index) => {
     const bgStyle = banner.image_url
-      ? ` style="background-image: url('${escapeHomeHTML(banner.image_url)}'); background-size: cover; background-position: center;"`
+      ? ` style="background-image: url('${escapeHomeHTML(banner.image_url)}'); background-size: contain; background-repeat: no-repeat; background-position: center;"`
       : '';
 
     // Compatibilidad: usar button_url (backend) o url (frontend)

@@ -187,7 +187,7 @@ function getCSSStyles() {
     body { background-color: #fafbfc; }
     /* El preview no tiene JS del carrusel: mostramos siempre el primer banner. */
     .banner { position: relative; opacity: 1; }
-    .banner-carousel { height: auto; min-height: 580px; }
+    .banner-carousel { height: auto; aspect-ratio: 3 / 1; min-height: 280px; }
     /* Sin interacciones dentro del preview. */
     a, button { pointer-events: none; }
   `;
@@ -261,7 +261,7 @@ function renderPreviewBanner(config) {
 
   const bannersHTML = banners.map((banner, index) => {
     const bgStyle = banner.image_url
-      ? ` style="background-image: url('${escapeHTML(banner.image_url)}'); background-size: cover; background-position: center;"`
+      ? ` style="background-image: url('${escapeHTML(banner.image_url)}'); background-size: contain; background-repeat: no-repeat; background-position: center;"`
       : '';
 
     // Si tiene URL, la imagen es clickeable pero sin botón
@@ -553,6 +553,15 @@ function renderSections() {
 
   console.log('✅ HTML inserted into sectionsList. Children count:', listContainer.children.length);
   console.log('✅ listContainer innerHTML length:', listContainer.innerHTML.length);
+
+  // Doble clic en una fila abre el editor (los controles de la fila no disparan la edición)
+  listContainer.querySelectorAll('.section-item').forEach(item => {
+    item.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.section-actions, .section-checkbox')) return;
+      const id = parseInt(item.getAttribute('data-section-id'));
+      if (!isNaN(id)) editSection(id);
+    });
+  });
 
   // Inicializar SortableJS para drag-drop con verificación defensiva
   if (listContainer && listContainer.children.length > 0) {
