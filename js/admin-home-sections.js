@@ -187,7 +187,7 @@ function getCSSStyles() {
     body { background-color: #fafbfc; }
     /* El preview no tiene JS del carrusel: mostramos siempre el primer banner. */
     .banner { position: relative; opacity: 1; }
-    .banner-carousel { height: auto; min-height: 580px; }
+    .banner-carousel { height: auto; aspect-ratio: 3 / 1; min-height: 280px; }
     /* Sin interacciones dentro del preview. */
     a, button { pointer-events: none; }
   `;
@@ -261,7 +261,7 @@ function renderPreviewBanner(config) {
 
   const bannersHTML = banners.map((banner, index) => {
     const bgStyle = banner.image_url
-      ? ` style="background-image: url('${escapeHTML(banner.image_url)}'); background-size: cover; background-position: center;"`
+      ? ` style="background-image: url('${escapeHTML(banner.image_url)}'); background-size: contain; background-repeat: no-repeat; background-position: center;"`
       : '';
 
     // Si tiene URL, la imagen es clickeable pero sin botón
