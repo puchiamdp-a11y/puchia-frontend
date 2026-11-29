@@ -554,6 +554,15 @@ function renderSections() {
   console.log('✅ HTML inserted into sectionsList. Children count:', listContainer.children.length);
   console.log('✅ listContainer innerHTML length:', listContainer.innerHTML.length);
 
+  // Doble clic en una fila abre el editor (los controles de la fila no disparan la edición)
+  listContainer.querySelectorAll('.section-item').forEach(item => {
+    item.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.section-actions, .section-checkbox')) return;
+      const id = parseInt(item.getAttribute('data-section-id'));
+      if (!isNaN(id)) editSection(id);
+    });
+  });
+
   // Inicializar SortableJS para drag-drop con verificación defensiva
   if (listContainer && listContainer.children.length > 0) {
     try {
