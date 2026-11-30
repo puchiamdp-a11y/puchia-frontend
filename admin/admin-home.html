@@ -22,7 +22,7 @@
         #cartSidebar, #cartOverlay { display: none !important; }
 
         .home-sections-container { display: grid; grid-template-columns: 30% 70%; gap: 24px; max-width: 1600px; margin: 0 auto; }
-        .home-sections-left { display: flex; flex-direction: column; gap: 0; height: 600px; }
+        .home-sections-left { display: flex; flex-direction: column; gap: 0; height: 600px; min-width: 0; }
         .home-sections-right { border-left: 1px solid #e0e0e0; padding-left: 24px; display: flex; flex-direction: column; gap: 0; height: 600px; }
         .preview-header { font-size: 14px; font-weight: 600; margin-bottom: 12px; flex-shrink: 0; }
         .preview-viewport { flex: 1; border: 1px solid #e0e0e0; border-radius: 8px; overflow: auto; background: white; min-height: 0; }
@@ -44,12 +44,12 @@
         .preview-testimonial-author { font-size: 12px; color: #999; font-style: italic; }
         .preview-empty { display: flex; align-items: center; justify-content: center; height: 200px; color: #999; text-align: center; }
         @media (max-width: 1200px) {
-            .home-sections-container { grid-template-columns: 1fr; gap: 16px; }
+            .home-sections-container { grid-template-columns: minmax(0, 1fr); gap: 16px; }
             .home-sections-left { height: 300px; }
             .home-sections-right { border-left: none; border-top: 1px solid #e0e0e0; padding-left: 0; padding-top: 16px; height: 400px; }
         }
         @media (max-width: 768px) {
-            .home-sections-container { grid-template-columns: 1fr; gap: 12px; }
+            .home-sections-container { grid-template-columns: minmax(0, 1fr); gap: 12px; }
             .home-sections-left { height: 250px; }
             .home-sections-right { height: 300px; }
             .section-item { padding: 6px 8px; height: 40px; }
