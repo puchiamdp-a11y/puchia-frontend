@@ -74,6 +74,7 @@
                 <li><a href="#" data-page="calendario">📅 Calendario</a></li>
                 <li><a href="#" data-page="caja">💰 Caja</a></li>
                 <li><a href="#" data-page="clientes">👥 Clientes</a></li>
+                <li><a href="#" data-page="estadisticas">📈 Estadísticas</a></li>
                 <li><a href="#" data-page="productos">🛍️ Productos</a></li>
                 <li class="menu-toggle-item">
                     <a href="#" class="menu-toggle" data-toggle="stock">📦 Stock <span class="toggle-arrow">▶</span></a>
@@ -303,6 +304,10 @@
                         <button class="menu-compartir-item" onclick="importarPedidos()" title="Carga pedidos desde el Excel completado, como registro (sin stock ni caja)">📤 Importar pedidos</button>
                         <hr style="border: none; border-top: 1px solid #eee; margin: 4px 0;">
                         <button class="menu-compartir-item" onclick="deshacerImportacionesPedidos()" title="Borra los pedidos importados (IMP-) y los clientes que crearon esas importaciones">↩️ Deshacer importaciones</button>
+                        <hr style="border: none; border-top: 1px solid #eee; margin: 4px 0;">
+                        <button class="menu-compartir-item" onclick="histExportarPlantilla()" title="Excel para cargar pedidos históricos ya entregados, con sus productos">📄 Plantilla histórico</button>
+                        <button class="menu-compartir-item" onclick="histImportar()" title="Carga pedidos históricos como ENTREGADOS, con productos reales, sin tocar stock, insumos ni caja">📥 Importar pedidos históricos</button>
+                        <button class="menu-compartir-item" onclick="histDeshacer()" title="Borra solo los pedidos históricos (HIS-). No toca clientes ni caja">↩️ Deshacer históricos</button>
                     </div>
                 </div>
                 </div>
@@ -579,6 +584,18 @@
                 <!-- Contenido dinámico del calendario -->
             </div>
 
+            <!-- ESTADÍSTICAS PAGE -->
+            <div id="estadisticas-page" class="page" style="display: none;">
+                <h1 class="page-title">Estadísticas de pedidos</h1>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;">
+                    <label style="font-size:12px;color:#555;">Desde<br><input type="date" id="estDesde"></label>
+                    <label style="font-size:12px;color:#555;">Hasta<br><input type="date" id="estHasta"></label>
+                    <button class="btn btn-primary" onclick="cargarEstadisticas()">Ver</button>
+                    <button class="btn btn-secondary" onclick="document.getElementById('estDesde').value='';document.getElementById('estHasta').value='';cargarEstadisticas()">Todo el historial</button>
+                </div>
+                <div id="estadisticasContenido"></div>
+            </div>
+
             <div id="alertas-page" class="page" style="display: none;">
                 <h1 class="page-title">🔔 Alertas</h1>
                 <p class="alertas-sub">Lo que conviene hacer hoy. Tocá <strong>WhatsApp</strong> para abrir el chat con el mensaje ya escrito y, cuando lo resuelvas, marcalo como <strong>Hecho</strong>.</p>
@@ -610,6 +627,8 @@
     <script src="../js/admin-alertas.js?v=2026100301"></script>
     <script src="../js/admin-materiales.js?v=2026100801"></script>
     <script src="../js/admin-ordenes-io.js?v=2026100202"></script>
+    <script src="../js/admin-pedidos-historicos.js?v=2026120501"></script>
+    <script src="../js/admin-estadisticas.js?v=2026120501"></script>
     <script src="../js/admin-excel-extra.js?v=2026100905"></script>
     <script src="../js/admin-cliente-buscador.js?v=2026100901"></script>
 
@@ -748,7 +767,7 @@
                     </div>
                     <div class="form-group">
                         <label style="display: block; font-size: 13px; font-weight: 600; color: #555; margin-bottom: 4px;">WhatsApp</label>
-                        <input type="text" id="fWhatsapp" placeholder="+5491123456789" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; font-family: inherit; font-size: 14px;" />
+                        <input type="text" id="fWhatsapp" inputmode="numeric" maxlength="10" placeholder="2235551234 (10 dígitos, sin 0 ni 15)" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; font-family: inherit; font-size: 14px;" />
                     </div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
