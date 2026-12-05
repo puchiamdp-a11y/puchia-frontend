@@ -180,6 +180,15 @@ function histMostrarResumen(r) {
       <span style="color:#555;">${m.productos.length ? m.productos.map(cajaEscape).join('<br>') : '(sin productos del catálogo)'}</span>
     </div>`).join('');
   const dup = r.duplicadas + r.duplicadas_en_archivo;
+  const nuevos = `<div style="background:#eef7ee;border:1px solid #cfe8cf;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;">
+      👤 <strong>${r.clientes_nuevos || 0}</strong> cliente(s) <strong>nuevo(s)</strong> se van a crear con este archivo y <strong>${r.clientes_existentes || 0}</strong> ya existen (el pedido se suma a su historial por teléfono).
+      ${(r.ejemplos_clientes_nuevos || []).length ? `<div style="color:#555;margin-top:4px;">Ej.: ${r.ejemplos_clientes_nuevos.map(cajaEscape).join(' · ')}</div>` : ''}</div>`;
+  const notas = r.lineas_a_notas > 0 ? `<details open style="background:#fff8e6;border:1px solid #ffe3a3;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;">
+      <summary style="cursor:pointer;"><strong>${r.lineas_a_notas}</strong> línea(s) no coinciden con un producto de la web y van a las <strong>notas</strong> (${r.total_no_reconocidos_distintos} texto(s) distinto(s)). <strong>Revisá que no haya errores de tipeo:</strong> un producto mal escrito no suma a las estadísticas.</summary>
+      <div style="max-height:200px;overflow:auto;margin-top:8px;">${(r.no_reconocidos || []).map(x => `<div style="padding:3px 0;border-top:1px solid #f0e2bd;"><strong>${x.veces}×</strong> ${cajaEscape(x.texto)} <span style="color:#777;">— ${cajaEscape(x.motivo)}</span>${x.sugerencia ? ` <span style="color:#a05a00;">¿Será "${cajaEscape(x.sugerencia)}"?</span>` : ''}</div>`).join('')}</div></details>` : '';
+  const avisosHtml = r.total_avisos > 0 ? `<details style="background:#f5f5f5;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12px;">
+      <summary style="cursor:pointer;"><strong>${r.total_avisos}</strong> aviso(s) para revisar (no frenan la carga)</summary>
+      <div style="max-height:160px;overflow:auto;margin-top:6px;">${(r.avisos || []).map(a => `<div style="padding:2px 0;">${cajaEscape(a)}</div>`).join('')}${r.total_avisos > (r.avisos || []).length ? `<div>… y ${r.total_avisos - r.avisos.length} más</div>` : ''}</div></details>` : '';
   const aviso = dup > 0 ? `<div style="background:#fff3cd;border:1px solid #ffe69c;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;">
       ⚠️ <strong>${r.duplicadas}</strong> pedido(s) ya están cargados y <strong>${r.duplicadas_en_archivo}</strong> se repiten dentro del archivo (mismo cliente, día y total). Si confirmás, se van a <strong>duplicar</strong>.</div>` : '';
 
@@ -193,10 +202,13 @@ function histMostrarResumen(r) {
     <div style="background:#f9f9f9;border-radius:8px;padding:12px 14px;margin-bottom:14px;font-size:13px;line-height:1.7;">
       📅 ${anios}<br>
       📦 <strong>${r.unidades}</strong> unidades en <strong>${r.lineas_de_producto}</strong> líneas · <strong>${r.productos_distintos}</strong> productos distintos<br>
-      🗒️ <strong>${r.pedidos_con_productos_discontinuados}</strong> pedido(s) con productos que ya no vendés (quedan en las notas)${r.pedidos_solo_discontinuados ? ` · <strong>${r.pedidos_solo_discontinuados}</strong> solo con esos productos` : ''}
+      🗒️ <strong>${r.pedidos_con_productos_discontinuados}</strong> pedido(s) con productos que no están en la web (quedan en las notas)${r.pedidos_solo_discontinuados ? ` · <strong>${r.pedidos_solo_discontinuados}</strong> solo con esos productos` : ''}
       ${top ? `<br><br>Más vendidos en este archivo:<ul style="margin:4px 0 0;padding-left:20px;">${top}</ul>` : ''}
     </div>
     <details style="margin-bottom:14px;font-size:12px;"><summary style="cursor:pointer;">Cómo se entendieron las primeras filas (revisalas)</summary>${muestra}</details>
+    ${nuevos}
+    ${notas}
+    ${avisosHtml}
     ${aviso}
     <p style="font-size:12px;color:#666;margin:0 0 14px;">Se cargan como <strong>ENTREGADOS</strong>. No descuentan stock ni insumos y no generan movimientos de caja.</p>
     <div style="display:flex;gap:12px;">
