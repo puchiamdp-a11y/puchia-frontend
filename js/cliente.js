@@ -397,7 +397,7 @@ async function submitOrder(e) {
     }
     const name     = document.getElementById('checkoutName').value;
     const email    = document.getElementById('checkoutEmail').value;
-    const phone    = document.getElementById('checkoutPhone').value;
+    const phone    = document.getElementById('checkoutPhone').value.trim();
     const dni      = document.getElementById('checkoutDNI').value;
     const province = document.getElementById('checkoutProvince').value;
     const address  = document.getElementById('checkoutAddress').value;
@@ -429,11 +429,10 @@ async function submitOrder(e) {
         return;
     }
 
-    // Validar teléfono (mínimo 10 dígitos)
-    const phoneDigits = phone.replace(/\D/g, '');
-    if (phoneDigits.length < 10) {
+    // Teléfono: exactamente 10 dígitos (código de área sin 0 + número sin 15). No se corrige: se pide que lo carguen bien.
+    if (!/^\d{10}$/.test(phone)) {
         console.log('❌ Teléfono inválido:', phone);
-        showToast('❌ Teléfono debe tener al menos 10 dígitos', 'error');
+        showToast('❌ Cargá el teléfono con código de área, sin 0 y sin 15 (10 dígitos, ej: 2235551234)', 'error');
         if (confirmBtn) {
             confirmBtn.disabled = false;
             confirmBtn.textContent = "Confirmar Orden";

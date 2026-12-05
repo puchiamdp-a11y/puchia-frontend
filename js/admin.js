@@ -255,6 +255,8 @@ function setupEventListeners() {
           initCalendario();
         } else if (page === 'materiales') {
           if (typeof cargarMateriales === 'function') cargarMateriales();
+        } else if (page === 'estadisticas') {
+          if (typeof cargarEstadisticas === 'function') cargarEstadisticas();
         } else if (page === 'alertas') {
           if (typeof cargarAlertas === 'function') cargarAlertas();
         } else if (page === 'settings') {

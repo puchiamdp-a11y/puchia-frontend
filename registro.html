@@ -313,7 +313,9 @@
                     type="tel"
                     id="whatsapp"
                     name="whatsapp"
-                    placeholder="Ej: 2235847353"
+                    inputmode="numeric"
+                    maxlength="10"
+                    placeholder="Ej: 2235847353 (sin 0 y sin 15)"
                     autocomplete="tel"
                     required
                 >
@@ -472,6 +474,10 @@
 
             if (!whatsapp) {
                 setFieldError('whatsapp', 'El WhatsApp es obligatorio');
+                valid = false;
+            } else if (!/^\d{10}$/.test(whatsapp)) {
+                // No se corrige lo que escribe: se le explica cómo cargarlo para que el sistema lo reconozca siempre
+                setFieldError('whatsapp', 'Cargalo con código de área, sin 0 y sin 15: 10 dígitos, sin espacios ni guiones (ej: 2235847353)');
                 valid = false;
             }
 
