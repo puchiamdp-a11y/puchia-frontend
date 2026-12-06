@@ -1157,3 +1157,7 @@ a.menu-compartir-item:hover { background: #f3e5f5; }
 .pm-box .pm-tipo, .pm-box .pm-check { margin: 0; }
 .pm-box .pm-tipo strong, .pm-box .pm-tipo small, .pm-box .pm-check strong, .pm-box .pm-check small { display: block; }
 #closeProductModal.pm-cerrar { background: none; color: #999; width: auto; height: auto; border-radius: 0; font-size: 30px; }
+
+/* Estadísticas: los importes grandes (ej. $6.542.770,06) tienen que entrar enteros en su tarjeta: el número se achica según el ancho */
+#estadisticas-page .stat-card { min-width: 0; overflow: hidden; container-type: inline-size; }
+#estadisticas-page .stat-value { font-size: clamp(14px, 11cqw, 28px); line-height: 1.25; white-space: nowrap; }
