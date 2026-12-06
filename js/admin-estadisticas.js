@@ -122,6 +122,15 @@ function estTextoPeriodo() {
   return 'todo el historial';
 }
 
+// Parámetros del filtro aplicado + orden elegido. Los usa la pantalla y también la exportación, para que coincidan siempre.
+function estQuery(extra) {
+  const qs = new URLSearchParams({ ordenProductos: estOrdProd.col, dirProductos: estOrdProd.dir, ordenClientes: estOrdCli.col, dirClientes: estOrdCli.dir, ...extra });
+  if (estFiltro.desde) qs.set('desde', estFiltro.desde);
+  if (estFiltro.hasta) qs.set('hasta', estFiltro.hasta);
+  if (estFiltro.meses.length) qs.set('meses', estFiltro.meses.join(','));
+  return qs;
+}
+
 async function cargarEstadisticas() {
   const cont = document.getElementById('estadisticasContenido');
   if (!cont) return;
@@ -129,12 +138,7 @@ async function cargarEstadisticas() {
   estPintarFiltro();
   cont.innerHTML = '<p class="est-vacio">Cargando…</p>';
   try {
-    const qs = new URLSearchParams({
-      limite: '10', ordenProductos: estOrdProd.col, dirProductos: estOrdProd.dir, ordenClientes: estOrdCli.col, dirClientes: estOrdCli.dir
-    });
-    if (estFiltro.desde) qs.set('desde', estFiltro.desde);
-    if (estFiltro.hasta) qs.set('hasta', estFiltro.hasta);
-    if (estFiltro.meses.length) qs.set('meses', estFiltro.meses.join(','));
+    const qs = estQuery({ limite: '10' });
     estDatos = await estPedir(`/admin/estadisticas/pedidos?${qs}`);
     estRender(estDatos);
   } catch (e) {

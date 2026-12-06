@@ -583,8 +583,18 @@
             <!-- ESTADÍSTICAS PAGE -->
             <div id="estadisticas-page" class="page" style="display: none;">
                 <div class="est-cabecera">
-                    <h1 class="page-title">Estadísticas de pedidos</h1>
-                    <p class="est-periodo" id="estPeriodo"></p>
+                    <div class="est-cabecera-texto">
+                        <h1 class="page-title">Estadísticas de pedidos</h1>
+                        <p class="est-periodo" id="estPeriodo"></p>
+                    </div>
+                    <div class="est-desplegable est-exportar">
+                        <button type="button" id="estExportarBtn" class="est-aplicar est-exportar-btn" onclick="estAbrirExportar()" aria-haspopup="true">⬇ Exportar</button>
+                        <div id="estExportarMenu" class="est-panel est-exportar-menu" style="display:none;">
+                            <button type="button" class="est-exportar-op" onclick="estExportar('pdf')"><span class="est-exportar-ico">📄</span><span><strong>PDF</strong><small>Informe con membrete y gráficos</small></span></button>
+                            <button type="button" class="est-exportar-op" onclick="estExportar('excel')"><span class="est-exportar-ico">📊</span><span><strong>Excel</strong><small>Planillas con todos los datos</small></span></button>
+                            <p class="est-exportar-nota">Se exporta con el filtro que estás viendo.</p>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="est-filtros">
@@ -657,7 +667,8 @@
     <script src="../js/admin-materiales.js?v=2026100801"></script>
     <script src="../js/admin-ordenes-io.js?v=2026100202"></script>
     <script src="../js/admin-pedidos-historicos.js?v=2026120501"></script>
-    <script src="../js/admin-estadisticas.js?v=2026120701"></script>
+    <script src="../js/admin-estadisticas.js?v=2026120702"></script>
+    <script src="../js/admin-estadisticas-export.js?v=2026120701"></script>
     <script src="../js/admin-excel-extra.js?v=2026100905"></script>
     <script src="../js/admin-cliente-buscador.js?v=2026100901"></script>
 
