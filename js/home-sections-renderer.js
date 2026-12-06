@@ -331,8 +331,11 @@ function renderHomeBanner(config) {
   const dotsHTML = banners.map((_, index) => `<div class="dot${index === 0 ? ' active' : ''}"></div>`).join('');
   const autoRotateClass = config.auto_rotate === true ? ' data-auto-rotate="true" data-rotation-interval="' + (config.rotation_interval || 5000) + '"' : '';
 
+  // Si todas las diapositivas son una imagen, la caja se ajusta a la imagen (sin bandas de color arriba y abajo en el celular)
+  const soloImagenes = banners.every(b => !!b.image_url);
+
   return `
-    <div class="banner-carousel"${autoRotateClass}>
+    <div class="banner-carousel${soloImagenes ? ' banner-carousel--imagen' : ''}"${autoRotateClass}>
       ${bannersHTML}
       ${banners.length > 1 ? `
         <button class="banner-arrow banner-arrow-left" onclick="prevBanner()" title="Banner anterior" aria-label="Banner anterior">❮</button>
