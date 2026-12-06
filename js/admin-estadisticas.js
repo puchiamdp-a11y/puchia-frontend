@@ -18,6 +18,17 @@ async function estPedir(ruta) {
 const estMes = (m) => { const [a, n] = m.split('-'); return `${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+n - 1]} ${a}`; };
 const estNum = (n) => Number(n || 0).toLocaleString('es-AR');
 
+// Atajos de fechas: usan el día de la computadora (no UTC) para que no se corra un día
+function estAtajo(tipo) {
+  const f = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const hoy = new Date();
+  const desde = tipo === 'anio' ? new Date(hoy.getFullYear(), 0, 1) : new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  const hasta = tipo === 'anio' ? new Date(hoy.getFullYear(), 11, 31) : new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+  document.getElementById('estDesde').value = f(desde);
+  document.getElementById('estHasta').value = f(hasta);
+  cargarEstadisticas();
+}
+
 async function cargarEstadisticas() {
   const cont = document.getElementById('estadisticasContenido');
   if (!cont) return;
