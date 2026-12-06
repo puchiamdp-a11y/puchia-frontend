@@ -1163,7 +1163,20 @@ a.menu-compartir-item:hover { background: #f3e5f5; }
 /* ==================== ESTADÍSTICAS ==================== */
 /* Estilos propios: las reglas generales de label/input del panel (ancho 100%) desordenaban los controles */
 #estadisticas-page { --est-marca: #7f1f6e; --est-borde: #e6e8ef; --est-texto: #2c3e50; --est-suave: #8a93a6; }
-#estadisticas-page .est-cabecera { margin-bottom: 18px; }
+#estadisticas-page .est-cabecera { margin-bottom: 18px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; }
+#estadisticas-page .est-cabecera-texto { min-width: 0; }
+/* Exportar: botón con menú (PDF / Excel) */
+#estadisticas-page .est-exportar-btn { height: 40px; padding: 0 18px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+#estadisticas-page .est-exportar-btn:disabled { opacity: .65; cursor: progress; }
+#estadisticas-page .est-exportar-menu { left: auto; right: 0; min-width: 270px; padding: 8px; }
+#estadisticas-page .est-exportar-op { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: transparent; padding: 10px; border-radius: 9px; cursor: pointer; text-align: left; font-family: inherit; color: var(--est-texto); }
+#estadisticas-page .est-exportar-op:hover { background: #f5f0f4; }
+#estadisticas-page .est-exportar-ico { font-size: 22px; }
+#estadisticas-page .est-exportar-op strong { display: block; font-size: 14px; }
+#estadisticas-page .est-exportar-op small { display: block; font-size: 12px; color: var(--est-suave); margin-top: 1px; }
+#estadisticas-page .est-exportar-nota { margin: 6px 10px 4px; padding-top: 8px; border-top: 1px solid var(--est-borde); font-size: 12px; color: var(--est-suave); }
+#estadisticas-page .est-exportar-aviso { position: fixed; z-index: 2000; left: 50%; bottom: 28px; transform: translateX(-50%); background: #2c3e50; color: #fff; font-size: 14px; padding: 12px 20px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+#estadisticas-page .est-exportar-aviso.error { background: #c5221f; }
 #estadisticas-page .est-cabecera .page-title { margin-bottom: 4px; }
 #estadisticas-page .est-periodo { font-size: 14px; color: var(--est-suave); }
 #estadisticas-page .est-periodo strong { color: var(--est-texto); font-weight: 600; }
