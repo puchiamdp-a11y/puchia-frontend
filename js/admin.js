@@ -2647,11 +2647,12 @@ function mostrarOpcionesFila(rowId, producto) {
     const precio = o.precio !== null && o.precio !== undefined ? Number(o.precio) : Number(producto.precio);
     const tope = o.disponibles >= UMBRAL_STOCK_ILIMITADO ? '' : `max="${o.disponibles}"`;
     const nota = o.disponibles >= UMBRAL_STOCK_ILIMITADO ? '' : ` · ${o.disponibles} disponibles`;
-    return `<label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:4px;">
-      <input type="number" min="0" ${tope} step="1" value="0" data-opcion-id="${o.id}" data-precio="${precio}" oninput="actualizarFilaProducto(${rowId})" style="width:70px;padding:5px;border:1px solid #ddd;border-radius:6px;font-size:13px;text-align:right;">
-      <span><strong>${escInsumo(o.nombre)}</strong> · $</span>
-      <input type="number" class="opcPrecio" min="0" step="0.01" value="${precio}" title="Podés cambiar el precio unitario (familiares, convenios)" oninput="precioOpcionManual(${rowId}, this)" style="width:90px;padding:5px;border:1px solid #ddd;border-radius:6px;font-size:13px;text-align:right;">
-      <span>${nota}</span>
+    // Cuadrícula: cantidad | nombre (ocupa el espacio que sobra y puede ir en varias líneas) | precio.
+    // El stock disponible va debajo del nombre, así los nombres largos no desordenan la fila.
+    return `<label style="display:grid;grid-template-columns:64px minmax(0,1fr) 104px;align-items:center;column-gap:10px;font-size:12px;padding:6px 0;border-bottom:1px solid #eee;">
+      <input type="number" min="0" ${tope} step="1" value="0" data-opcion-id="${o.id}" data-precio="${precio}" oninput="actualizarFilaProducto(${rowId})" style="width:100%;box-sizing:border-box;padding:5px;border:1px solid #ddd;border-radius:6px;font-size:13px;text-align:right;">
+      <span style="min-width:0;line-height:1.3;"><strong style="overflow-wrap:anywhere;">${escInsumo(o.nombre)}</strong>${nota ? `<br><span style="color:#777;">${nota.replace(' · ', '')}</span>` : ''}</span>
+      <span style="display:flex;align-items:center;gap:4px;justify-content:flex-end;">$<input type="number" class="opcPrecio" min="0" step="0.01" value="${precio}" title="Podés cambiar el precio unitario (familiares, convenios)" oninput="precioOpcionManual(${rowId}, this)" style="width:100%;min-width:0;box-sizing:border-box;padding:5px;border:1px solid #ddd;border-radius:6px;font-size:13px;text-align:right;"></span>
     </label>`;
   }).join('') + '</div>';
   contenedor.style.display = 'block';
