@@ -15,6 +15,11 @@
     background: linear-gradient(135deg, var(--purple) 0%, #5a1f5c 100%);
 }
 
+/* Banner de solo imagen: la caja toma el alto de la imagen (el alto mínimo dejaba bandas violetas en el celular) */
+.banner-carousel.banner-carousel--imagen {
+    min-height: 0;
+}
+
 .banner {
     position: absolute;
     width: 100%;
