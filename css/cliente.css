@@ -792,6 +792,14 @@
   font-size: 12px;
 }
 
+/* Cantidad y leyenda nunca se achican: si la descripción es larga, la columna se queda sin lugar y, sin esto,
+   el selector quedaba en 2px de alto (invisible) y no se podía elegir cantidad */
+.product-detail-modal .detail-quantity,
+.product-detail-modal .detail-quantity-wrap,
+.product-detail-modal .minimo-compra-leyenda {
+  flex-shrink: 0;
+}
+
 /* Cantidad + leyenda de mínimo: van juntas en la columna del selector (la leyenda queda debajo de + y −) */
 .product-detail-modal .detail-quantity-wrap {
   order: 5;
