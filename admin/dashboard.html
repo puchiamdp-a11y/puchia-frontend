@@ -300,10 +300,6 @@
                         <button class="btn btn-secondary" onclick="toggleMenuCompartir(event)" aria-haspopup="true">🔗 Compartir ▾</button>
                     <div id="menuCompartir" style="display: none; position: absolute; top: 100%; right: 0; z-index: 50; min-width: 240px; background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 6px;">
                         <button class="menu-compartir-item" id="btnExportarOrdenes" onclick="exportarOrdenesToExcel()">📊 Exportar Excel</button>
-                        <button class="menu-compartir-item" onclick="exportarPlantillaPedidos()" title="Descarga un Excel con el encabezado para completar">📄 Descargar plantilla</button>
-                        <button class="menu-compartir-item" onclick="importarPedidos()" title="Carga pedidos desde el Excel completado, como registro (sin stock ni caja)">📤 Importar pedidos</button>
-                        <hr style="border: none; border-top: 1px solid #eee; margin: 4px 0;">
-                        <button class="menu-compartir-item" onclick="deshacerImportacionesPedidos()" title="Borra los pedidos importados (IMP-) y los clientes que crearon esas importaciones">↩️ Deshacer importaciones</button>
                         <hr style="border: none; border-top: 1px solid #eee; margin: 4px 0;">
                         <button class="menu-compartir-item" onclick="histExportarPlantilla()" title="Excel para cargar pedidos históricos ya entregados, con sus productos">📄 Plantilla histórico</button>
                         <button class="menu-compartir-item" onclick="histImportar()" title="Carga pedidos históricos como ENTREGADOS, con productos reales, sin tocar stock, insumos ni caja">📥 Importar pedidos históricos</button>
