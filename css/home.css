@@ -1051,20 +1051,46 @@
    de cliente.css, que se carga después y antes pisaba estas columnas.
    Escritorio: 4 por fila · Tablet (≤1024px) y celular (≤480px): 2 por fila.
    ───────────────────────────────────────────────────────────────── */
-.categories-section .categories-grid,
+/* Categorías: flex con wrap y centrado. La última fila queda centrada
+   aunque haya menos elementos que columnas (con grid quedaba a la izquierda). */
+.categories-section .categories-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 24px;
+    max-width: 1300px;
+    margin: 0 auto;
+}
+
+.categories-section .categories-grid > .category-card {
+    flex: 0 1 calc(25% - 18px);   /* 4 por fila */
+    min-width: 0;
+}
+
+/* Productos: grilla normal */
 .featured-products .products-grid {
     grid-template-columns: repeat(4, 1fr);
 }
 
 @media (max-width: 1024px) {
-    .categories-section .categories-grid,
+    .categories-section .categories-grid > .category-card {
+        flex-basis: calc(50% - 12px);   /* 2 por fila */
+    }
+
     .featured-products .products-grid {
         grid-template-columns: repeat(2, 1fr);
     }
 }
 
 @media (max-width: 480px) {
-    .categories-section .categories-grid,
+    .categories-section .categories-grid {
+        gap: 12px;
+    }
+
+    .categories-section .categories-grid > .category-card {
+        flex-basis: calc(50% - 6px);   /* 2 por fila */
+    }
+
     .featured-products .products-grid {
         grid-template-columns: repeat(2, 1fr);
         gap: 12px;
