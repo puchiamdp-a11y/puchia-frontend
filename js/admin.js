@@ -2511,8 +2511,63 @@ function datosFilaOrden(rowId) {
   }
   const selectedOption = select.options[select.selectedIndex];
   const precio = selectedOption ? parseFloat(selectedOption.dataset.precio || 0) : 0;
+  // Producto de insumo con variantes (colores): una fila por variante con su cantidad
+  const panelVar = document.getElementById(`variantesPanel_${rowId}`);
+  if (panelVar) {
+    const variantes = [];
+    panelVar.querySelectorAll('.varFila').forEach(fila => {
+      const id = parseInt(fila.querySelector('.varSelect').value);
+      const c = parseInt(fila.querySelector('.varCantidad').value) || 0;
+      if (id && c > 0) variantes.push({ insumo_variant_id: id, cantidad: c });
+    });
+    const total = variantes.reduce((a, v) => a + v.cantidad, 0);
+    return { productoId, conOpciones: false, conVariantes: true, variantes, cantidad: total, subtotal: precio * total, precio };
+  }
   const cantidad = parseInt(cantidadInput.value) || 0;
   return { productoId, conOpciones: false, cantidad, subtotal: precio * cantidad, precio };
+}
+
+// Filas "variante + cantidad" de un producto de insumo (ej. un color y cuántas unidades de ese color)
+const variantesDeFila = {};
+function htmlFilaVariante(rowId) {
+  const { variants, tipo } = variantesDeFila[rowId];
+  const opts = variants.map(v => {
+    const stock = v.cantidad_en_stock || 0;
+    return `<option value="${v.id}" data-stock="${stock}">${escInsumo(v.nombre)} (${stock} en stock)</option>`;
+  }).join('');
+  return `<div class="varFila" style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+    <select class="varSelect" onchange="alCambiarVarianteFila(${rowId}, this)" style="flex:1;min-width:0;padding:6px;border:1px solid #ddd;border-radius:6px;font-size:13px;">
+      <option value="">-- Selecciona ${escInsumo(String(tipo).toLowerCase())} --</option>${opts}
+    </select>
+    <input type="number" class="varCantidad" min="0" step="1" value="0" disabled title="Cantidad de esta variante" oninput="actualizarFilaProducto(${rowId})" style="width:80px;padding:6px;border:1px solid #ddd;border-radius:6px;font-size:13px;text-align:right;">
+    <button type="button" onclick="quitarFilaVariante(${rowId}, this)" title="Quitar" style="border:none;background:none;color:#c5221f;font-size:18px;cursor:pointer;">×</button>
+  </div>`;
+}
+
+function alCambiarVarianteFila(rowId, sel) {
+  const inp = sel.closest('.varFila').querySelector('.varCantidad');
+  const opt = sel.options[sel.selectedIndex];
+  inp.disabled = !sel.value;
+  if (!sel.value) inp.value = 0;
+  else {
+    inp.max = opt.dataset.stock;
+    if (!(parseInt(inp.value) > 0)) inp.value = 1;
+    inp.focus(); inp.select();
+  }
+  actualizarFilaProducto(rowId);
+}
+
+function agregarFilaVariante(rowId) {
+  const lista = document.getElementById(`variantesLista_${rowId}`);
+  if (lista) lista.insertAdjacentHTML('beforeend', htmlFilaVariante(rowId));
+}
+
+function quitarFilaVariante(rowId, btn) {
+  const lista = document.getElementById(`variantesLista_${rowId}`);
+  const fila = btn.closest('.varFila');
+  if (lista.querySelectorAll('.varFila').length > 1) fila.remove();
+  else { fila.querySelector('.varSelect').value = ''; alCambiarVarianteFila(rowId, fila.querySelector('.varSelect')); }
+  actualizarFilaProducto(rowId);
 }
 
 function actualizarFilaProducto(rowId) {
@@ -2526,6 +2581,10 @@ function actualizarFilaProducto(rowId) {
     cantidadInput.value = datos.cantidad;
     cantidadInput.readOnly = true;
     precioCell.textContent = 'según opción';
+  } else if (datos.conVariantes) {
+    cantidadInput.value = datos.cantidad;
+    cantidadInput.readOnly = true;
+    precioCell.textContent = `$${(datos.precio || 0).toFixed(2)}`;
   } else {
     cantidadInput.readOnly = false;
     precioCell.textContent = `$${(datos.precio || 0).toFixed(2)}`;
@@ -2616,6 +2675,12 @@ async function actualizarVariantesProducto(rowId) {
   }
   const panelAnterior = document.getElementById(`opcionesPanel_${rowId}`);
   if (panelAnterior) { variantesContainer.innerHTML = ''; variantesContainer.style.display = 'none'; actualizarFilaProducto(rowId); }
+  if (document.getElementById(`variantesPanel_${rowId}`)) {
+    variantesContainer.innerHTML = ''; variantesContainer.style.display = 'none';
+    variantesDeFila[rowId] = null;
+    const ci = document.getElementById(`cantidadInput_${rowId}`); if (ci) ci.readOnly = false;
+    actualizarFilaProducto(rowId);
+  }
 
   try {
     const url = `${API_BASE_URL}/productos/${productoId}`;
@@ -2676,19 +2741,18 @@ async function actualizarVariantesProducto(rowId) {
       return;
     }
 
-    let html = `<label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #666;">${insumo.tipo_variante}:</label>`;
-    html += `<select id="variantSelect_${rowId}" data-tipo-variante="${insumo.tipo_variante}" style="width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px;">`;
-    html += `<option value="">-- Selecciona ${insumo.tipo_variante.toLowerCase()} --</option>`;
+    // Cada variante (ej. color) se elige con su propia cantidad; se pueden sumar varias en el mismo pedido
+    variantesDeFila[rowId] = { variants, tipo: insumo.tipo_variante };
+    let html = `<div id="variantesPanel_${rowId}">
+      <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:#666;">${escInsumo(insumo.tipo_variante)} y cantidad:</label>
+      <div id="variantesLista_${rowId}">${htmlFilaVariante(rowId)}</div>
+      <button type="button" onclick="agregarFilaVariante(${rowId})" style="border:none;background:none;color:#7b2d8e;font-size:13px;font-weight:600;cursor:pointer;padding:2px 0;">+ Agregar otro ${escInsumo(String(insumo.tipo_variante).toLowerCase())}</button>
+    </div>`;
 
-    variants.forEach(variant => {
-      const stock = variant.cantidad_en_stock || 0;
-      html += `<option value="${variant.nombre}">${variant.nombre} (${stock} en stock)</option>`;
-    });
-
-    html += `</select>`;
     variantesContainer.innerHTML = html;
     variantesContainer.style.display = 'block';
 
+    actualizarFilaProducto(rowId);
     console.log(`✅ [actualizarVariantesProducto] Variantes renderizadas exitosamente`);
   } catch (error) {
     console.error(`❌ [actualizarVariantesProducto] Error completo:`, error);
@@ -2813,6 +2877,16 @@ async function guardarOrden(e) {
       return;
     }
 
+    if (datosFila && datosFila.conVariantes) {
+      // Producto de insumo: cada variante viaja con su cantidad y descuenta SU stock
+      if (datosFila.variantes.length === 0) {
+        productoConOpcionesSinElegir = productoConOpcionesSinElegir || select.options[select.selectedIndex].textContent.split(' - ')[0];
+      } else {
+        items.push({ producto_id: datosFila.productoId, variantes: datosFila.variantes });
+      }
+      return;
+    }
+
     const productoId = select.value;
     const cantidad = parseInt(cantidadInput.value);
 
@@ -2837,7 +2911,7 @@ async function guardarOrden(e) {
     return;
   }
   if (productoConOpcionesSinElegir) {
-    puchiaAlert(`Elegí la cantidad de al menos una opción de "${productoConOpcionesSinElegir}" o quitá esa fila`, 'warning');
+    puchiaAlert(`Elegí al menos una opción o variante con su cantidad en "${productoConOpcionesSinElegir}" o quitá esa fila`, 'warning');
     return;
   }
   if (items.length === 0) {
@@ -3524,15 +3598,21 @@ function itemsParaServidor(filas) {
       });
       continue;
     }
-    const e = porProducto.get(f.producto_id) || { producto_id: f.producto_id, cantidad: 0, selecciones: [] };
+    const e = porProducto.get(f.producto_id) || { producto_id: f.producto_id, cantidad: 0, selecciones: [], variantes: [] };
     const opcionId = f.atributos_json && f.atributos_json.opcion_id;
+    const varianteId = f.atributos_json && f.atributos_json.variante_id;
     if (opcionId) e.selecciones.push({ opcion_id: Number(opcionId), cantidad: Number(f.cantidad) });
+    else if (varianteId) e.variantes.push({ insumo_variant_id: Number(varianteId), cantidad: Number(f.cantidad) });
     else e.cantidad += Number(f.cantidad);
     porProducto.set(f.producto_id, e);
   }
-  return [...[...porProducto.values()].map(e => (e.selecciones.length
-    ? { producto_id: e.producto_id, selecciones: e.selecciones }
-    : { producto_id: e.producto_id, cantidad: e.cantidad })), ...combos];
+  return [...[...porProducto.values()].flatMap(e => {
+    if (e.selecciones.length) return [{ producto_id: e.producto_id, selecciones: e.selecciones }];
+    const out = [];
+    if (e.variantes.length) out.push({ producto_id: e.producto_id, variantes: e.variantes });
+    if (e.cantidad > 0 || !out.length) out.push({ producto_id: e.producto_id, cantidad: e.cantidad });
+    return out;
+  }), ...combos];
 }
 
 async function guardarEditarOrden() {
