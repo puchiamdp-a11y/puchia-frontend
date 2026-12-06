@@ -1159,5 +1159,96 @@ a.menu-compartir-item:hover { background: #f3e5f5; }
 #closeProductModal.pm-cerrar { background: none; color: #999; width: auto; height: auto; border-radius: 0; font-size: 30px; }
 
 /* Estadísticas: los importes grandes (ej. $6.542.770,06) tienen que entrar enteros en su tarjeta: el número se achica según el ancho */
-#estadisticas-page .stat-card { min-width: 0; overflow: hidden; container-type: inline-size; }
-#estadisticas-page .stat-value { font-size: clamp(14px, 11cqw, 28px); line-height: 1.25; white-space: nowrap; }
+
+/* ==================== ESTADÍSTICAS ==================== */
+/* Estilos propios: las reglas generales de label/input del panel (ancho 100%) desordenaban los controles */
+#estadisticas-page { --est-marca: #7f1f6e; --est-borde: #e6e8ef; --est-texto: #2c3e50; --est-suave: #8a93a6; }
+#estadisticas-page .est-cabecera { margin-bottom: 18px; }
+#estadisticas-page .est-cabecera .page-title { margin-bottom: 4px; }
+#estadisticas-page .est-periodo { font-size: 14px; color: var(--est-suave); }
+#estadisticas-page .est-periodo strong { color: var(--est-texto); font-weight: 600; }
+
+/* Barra de filtros: una sola tarjeta con tres grupos */
+#estadisticas-page .est-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 32px; background: #fff; border: 1px solid var(--est-borde); border-radius: 12px; padding: 16px 20px; margin-bottom: 22px; }
+#estadisticas-page .est-grupo { display: flex; flex-direction: column; gap: 6px; padding: 0; border-radius: 10px; }
+#estadisticas-page .est-grupo-titulo { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--est-suave); }
+#estadisticas-page .est-fila { display: flex; align-items: center; gap: 8px; }
+#estadisticas-page .est-guion { color: var(--est-suave); font-size: 13px; }
+#estadisticas-page .est-control { width: auto; height: 38px; padding: 0 12px; border: 1px solid #d5d9e3; border-radius: 8px; background: #fff; color: var(--est-texto); font-size: 13px; font-family: inherit; }
+#estadisticas-page .est-grupo.activo .est-control { border-color: var(--est-marca); box-shadow: 0 0 0 3px rgba(127, 31, 110, .10); }
+#estadisticas-page .est-segmentos { display: inline-flex; background: #f0f1f6; border-radius: 9px; padding: 3px; gap: 2px; }
+#estadisticas-page .est-seg { border: 0; background: transparent; padding: 0 14px; height: 32px; border-radius: 7px; font-size: 13px; font-weight: 500; font-family: inherit; color: #5b6478; cursor: pointer; }
+#estadisticas-page .est-seg:hover { color: var(--est-texto); }
+#estadisticas-page .est-seg.activo { background: #fff; color: var(--est-marca); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+
+/* Desplegable de meses */
+#estadisticas-page .est-desplegable { position: relative; }
+#estadisticas-page .est-boton-meses { min-width: 190px; text-align: left; cursor: pointer; position: relative; padding-right: 30px; }
+#estadisticas-page .est-boton-meses::after { content: ""; position: absolute; right: 12px; top: 15px; border: 4px solid transparent; border-top-color: #7b8499; }
+#estadisticas-page .est-panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 280px; background: #fff; border: 1px solid var(--est-borde); border-radius: 12px; box-shadow: 0 12px 32px rgba(20, 24, 40, .16); padding: 12px; }
+#estadisticas-page .est-meses-lista { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+#estadisticas-page .est-mes-opcion { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 8px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--est-texto); cursor: pointer; text-align: left; }
+#estadisticas-page .est-mes-opcion:hover { background: #f5f0f4; }
+#estadisticas-page .est-mes-opcion input { width: 16px; height: 16px; padding: 0; margin: 0; flex: 0 0 16px; accent-color: var(--est-marca); }
+#estadisticas-page .est-panel-pie { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--est-borde); }
+#estadisticas-page .est-panel-enlaces { display: flex; gap: 14px; font-size: 12px; }
+#estadisticas-page .est-panel-enlaces a { color: var(--est-marca); text-decoration: none; font-weight: 500; }
+#estadisticas-page .est-panel-enlaces a:hover { text-decoration: underline; }
+#estadisticas-page .est-aplicar { border: 0; border-radius: 8px; padding: 0 16px; height: 34px; background: var(--est-marca); color: #fff; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
+#estadisticas-page .est-aplicar:hover { background: #6a1a5c; }
+
+/* Indicadores */
+#estadisticas-page .est-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 22px; }
+#estadisticas-page .est-kpi { container-type: inline-size; min-width: 0; background: #fff; border: 1px solid var(--est-borde); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+#estadisticas-page .est-kpi-label { font-size: 12px; font-weight: 500; color: var(--est-suave); }
+#estadisticas-page .est-kpi-valor { font-size: clamp(16px, 12cqw, 26px); font-weight: 700; line-height: 1.2; color: var(--est-texto); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#estadisticas-page .est-kpi.principal { border-color: transparent; background: linear-gradient(135deg, #7f1f6e 0%, #a01f8a 100%); }
+#estadisticas-page .est-kpi.principal .est-kpi-label { color: rgba(255, 255, 255, .8); }
+#estadisticas-page .est-kpi.principal .est-kpi-valor { color: #fff; }
+
+/* Secciones (gráficos y tablas) */
+#estadisticas-page .est-seccion { background: #fff; border: 1px solid var(--est-borde); border-radius: 12px; margin-bottom: 22px; overflow: hidden; }
+#estadisticas-page .est-seccion-cab { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 16px 20px 12px; }
+#estadisticas-page .est-seccion-cab h3 { font-size: 16px; font-weight: 600; color: var(--est-texto); margin: 0; }
+#estadisticas-page .est-nota { font-size: 12px; color: var(--est-suave); }
+#estadisticas-page .est-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-bottom: 22px; }
+#estadisticas-page .est-graficos .est-seccion { margin-bottom: 0; }
+#estadisticas-page .est-grafico-caja { position: relative; height: 240px; padding: 0 16px 16px; }
+#estadisticas-page .est-tabla-wrap { overflow-x: auto; }
+#estadisticas-page .est-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+#estadisticas-page .est-tabla th { padding: 10px 16px; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--est-suave); background: #fafbfd; border-top: 1px solid var(--est-borde); border-bottom: 1px solid var(--est-borde); white-space: nowrap; user-select: none; }
+#estadisticas-page .est-tabla th.ord { cursor: pointer; }
+#estadisticas-page .est-tabla th.ord:hover { color: var(--est-texto); }
+#estadisticas-page .est-tabla th.activa { color: var(--est-marca); }
+#estadisticas-page .est-flecha { margin-left: 4px; font-size: 10px; color: #c3c8d4; }
+#estadisticas-page .est-tabla th.activa .est-flecha { color: var(--est-marca); }
+#estadisticas-page .est-tabla td { padding: 11px 16px; border-bottom: 1px solid #f0f1f6; color: var(--est-texto); white-space: nowrap; }
+#estadisticas-page .est-tabla tbody tr:last-child td { border-bottom: 0; }
+#estadisticas-page .est-tabla tbody tr:hover td { background: #faf6fa; }
+#estadisticas-page .est-tabla .num { text-align: right; font-variant-numeric: tabular-nums; }
+#estadisticas-page .est-tabla .rango { width: 44px; color: var(--est-suave); }
+#estadisticas-page .est-tabla .fuerte { font-weight: 600; }
+#estadisticas-page .est-tabla tr.est-fila-prod { cursor: pointer; }
+#estadisticas-page .est-tabla tr.est-fila-prod.elegida td { background: #f5f0f4; }
+#estadisticas-page .est-vacio { padding: 28px 20px; color: var(--est-suave); font-size: 14px; }
+#estadisticas-page .est-aviso { background: #fff8e6; border: 1px solid #f3e1a6; color: #7a5b00; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 22px; }
+#estadisticas-page .est-detalle-prod { border-top: 1px solid var(--est-borde); padding: 14px 20px 18px; }
+#estadisticas-page .est-detalle-cab { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+#estadisticas-page .est-detalle-cab span { font-weight: 400; font-size: 12px; color: var(--est-suave); }
+#estadisticas-page .est-cerrar { border: 0; background: transparent; font-size: 13px; color: var(--est-suave); cursor: pointer; font-family: inherit; }
+#estadisticas-page .est-cerrar:hover { color: var(--est-texto); }
+
+/* Ayuda plegable: la explicación queda a mano sin ocupar lugar */
+#estadisticas-page .est-ayuda { font-size: 13px; color: #5b6478; margin-bottom: 30px; }
+#estadisticas-page .est-ayuda summary { cursor: pointer; color: var(--est-marca); font-weight: 500; width: fit-content; }
+#estadisticas-page .est-ayuda ul { margin: 10px 0 0 18px; display: grid; gap: 6px; line-height: 1.5; }
+
+@media (max-width: 720px) {
+    #estadisticas-page .est-filtros { padding: 14px; gap: 14px; }
+    #estadisticas-page .est-grupo { width: 100%; }
+    #estadisticas-page .est-segmentos { width: 100%; }
+    #estadisticas-page .est-seg { flex: 1; padding: 0 6px; }
+    #estadisticas-page .est-fila { flex-wrap: wrap; }
+    #estadisticas-page .est-tabla th, #estadisticas-page .est-tabla td { padding: 10px 12px; }
+}
+

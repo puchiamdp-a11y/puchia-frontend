@@ -3,20 +3,23 @@
    Cuenta los pedidos ENTREGADOS por su fecha de pedido. Mide lo VENDIDO (suma de totales de pedidos), no lo cobrado:
    el dinero cobrado está en Caja. Reutiliza formatearMonto / cajaEscape de admin-caja.js y Chart.js (ya cargado).
 
-   Filtros: por fechas exactas, o por año + meses elegidos. Las tarjetas, gráficos y tablas usan siempre el mismo filtro.
+   Filtros: período rápido, año + meses elegidos, o fechas exactas. Se aplican solos al elegir. Los indicadores,
+   gráficos y tablas usan siempre el mismo filtro, y el período mirado se muestra arriba.
    "Ventas" de un producto = en cuántos pedidos aparece (30 vasos en un pedido = 1 venta). Las unidades se muestran aparte.
-   Las tablas muestran los 10 primeros; al tocar el título de una columna el servidor vuelve a buscar los 10 primeros según esa columna. */
+   Las tablas muestran los 10 primeros; al tocar el título de una columna el servidor busca los 10 primeros según esa columna. */
 
 let estGraficos = [];
-const enteros = { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } };
+let estGraficoProducto = null;
 
 const EST_MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-// Filtro aplicado: lo que se ve en pantalla siempre corresponde a esto (aunque después se toquen los campos sin apretar "Ver")
-let estFiltro = { modo: 'todo', desde: '', hasta: '', anio: null, meses: [] };
+const EST_MARCA = '#7f1f6e';
+// Filtro aplicado: lo que se ve en pantalla siempre corresponde a esto (aunque después se toquen los campos)
+let estFiltro = { modo: 'todo', atajo: 'todo', desde: '', hasta: '', anio: null, meses: [] };
 let estOrdProd = { col: 'ventas', dir: 'desc' };
 let estOrdCli = { col: 'gasto', dir: 'desc' };
 let estOrdMes = { col: 'mes', dir: 'asc' };
 let estDatos = null;
+let estTimerFechas = null;
 
 function estToken() { return localStorage.getItem('puchia_admin_token'); }
 
@@ -29,7 +32,8 @@ async function estPedir(ruta) {
 
 const estMes = (m) => { const [a, n] = m.split('-'); return `${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+n - 1]} ${a}`; };
 const estNum = (n) => Number(n || 0).toLocaleString('es-AR');
-const estFechaCorta = (iso) => iso ? iso.split('-').reverse().join('/') : '';
+const estFechaCorta = (iso) => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '';
+const estMayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // ---------- Selector de año y meses ----------
 function estIniciarSelectores() {
@@ -38,11 +42,11 @@ function estIniciarSelectores() {
   const actual = new Date().getFullYear();
   for (let a = actual; a >= 2024; a--) sel.add(new Option(String(a), String(a)));
   document.getElementById('estMesesLista').innerHTML = EST_MESES.map((m, i) =>
-    `<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" class="est-mes-check" value="${i + 1}" onchange="estTextoMeses()"> ${m.charAt(0).toUpperCase() + m.slice(1)}</label>`).join('');
+    `<label class="est-mes-opcion"><input type="checkbox" class="est-mes-check" value="${i + 1}" onchange="estTextoMeses()"><span>${estMayus(m)}</span></label>`).join('');
   // Cerrar el desplegable al tocar afuera
   document.addEventListener('click', (e) => {
     const panel = document.getElementById('estMesesPanel');
-    if (panel && panel.style.display !== 'none' && !panel.contains(e.target) && e.target.id !== 'estMesesBtn') panel.style.display = 'none';
+    if (panel && panel.style.display !== 'none' && !panel.contains(e.target) && !document.getElementById('estMesesBtn').contains(e.target)) panel.style.display = 'none';
   });
 }
 function estAbrirMeses() {
@@ -51,29 +55,40 @@ function estAbrirMeses() {
 }
 function estMesesMarcados() { return [...document.querySelectorAll('.est-mes-check:checked')].map(c => +c.value); }
 function estMarcarMeses(valor) { document.querySelectorAll('.est-mes-check').forEach(c => { c.checked = valor; }); estTextoMeses(); }
+function estListaMeses(n) {
+  const nom = (v) => EST_MESES[v - 1];
+  const seguidos = n.every((v, i) => i === 0 || v === n[i - 1] + 1);
+  if (n.length > 2 && seguidos) return `${nom(n[0])} a ${nom(n[n.length - 1])}`;
+  return n.map(nom).join(', ');
+}
 function estTextoMeses() {
   const m = estMesesMarcados();
-  document.getElementById('estMesesBtn').textContent = (m.length === 0 || m.length === 12 ? 'Todos los meses' : m.length === 1 ? EST_MESES[m[0] - 1] : `${m.length} meses elegidos`) + ' ▾';
+  document.getElementById('estMesesBtn').textContent = m.length === 0 || m.length === 12 ? 'Todos los meses' : estMayus(estListaMeses(m));
 }
 
 // ---------- Aplicar filtros ----------
 function estAtajo(tipo) {
   const f = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const hoy = new Date();
-  const desde = tipo === 'anio' ? new Date(hoy.getFullYear(), 0, 1) : new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-  const hasta = tipo === 'anio' ? new Date(hoy.getFullYear(), 11, 31) : new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
-  document.getElementById('estDesde').value = f(desde);
-  document.getElementById('estHasta').value = f(hasta);
-  estVerFechas();
+  const desde = f(tipo === 'anio' ? new Date(hoy.getFullYear(), 0, 1) : new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+  const hasta = f(tipo === 'anio' ? new Date(hoy.getFullYear(), 11, 31) : new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0));
+  document.getElementById('estDesde').value = desde;
+  document.getElementById('estHasta').value = hasta;
+  estFiltro = { modo: 'fechas', atajo: tipo, desde, hasta, anio: null, meses: [] };
+  cargarEstadisticas();
+}
+function estFechasCambio() {            // al completar una fecha se aplica solo (con una pausa corta para no consultar de más)
+  clearTimeout(estTimerFechas);
+  estTimerFechas = setTimeout(estVerFechas, 250);
 }
 function estVerFechas() {
   const desde = document.getElementById('estDesde').value, hasta = document.getElementById('estHasta').value;
-  estFiltro = { modo: desde || hasta ? 'fechas' : 'todo', desde, hasta, anio: null, meses: [] };
+  estFiltro = { modo: desde || hasta ? 'fechas' : 'todo', atajo: desde || hasta ? null : 'todo', desde, hasta, anio: null, meses: [] };
   cargarEstadisticas();
 }
 function estTodo() {
   document.getElementById('estDesde').value = ''; document.getElementById('estHasta').value = '';
-  estFiltro = { modo: 'todo', desde: '', hasta: '', anio: null, meses: [] };
+  estFiltro = { modo: 'todo', atajo: 'todo', desde: '', hasta: '', anio: null, meses: [] };
   cargarEstadisticas();
 }
 function estVerMeses() {
@@ -82,11 +97,18 @@ function estVerMeses() {
   const meses = (marcados.length ? marcados : EST_MESES.map((_, i) => i + 1)).map(n => `${anio}-${String(n).padStart(2, '0')}`);
   document.getElementById('estMesesPanel').style.display = 'none';
   document.getElementById('estDesde').value = ''; document.getElementById('estHasta').value = '';
-  estFiltro = { modo: 'meses', desde: '', hasta: '', anio, meses };
+  estFiltro = { modo: 'meses', atajo: null, desde: '', hasta: '', anio, meses };
   cargarEstadisticas();
 }
 
-// Texto del período, para saber siempre qué se está mirando
+// Resalta qué filtro está en uso, para no dudar de qué se está mirando
+function estPintarFiltro() {
+  document.querySelectorAll('#estadisticas-page .est-seg').forEach(b => b.classList.toggle('activo', b.dataset.atajo === estFiltro.atajo));
+  document.getElementById('estGrupoMeses')?.classList.toggle('activo', estFiltro.modo === 'meses');
+  document.getElementById('estGrupoFechas')?.classList.toggle('activo', estFiltro.modo === 'fechas' && !estFiltro.atajo);
+  const el = document.getElementById('estPeriodo');
+  if (el) el.innerHTML = `Período: <strong>${cajaEscape(estTextoPeriodo())}</strong> · solo pedidos entregados`;
+}
 function estTextoPeriodo() {
   const f = estFiltro;
   if (f.modo === 'fechas') {
@@ -95,10 +117,7 @@ function estTextoPeriodo() {
   }
   if (f.modo === 'meses') {
     const n = f.meses.map(m => +m.slice(5));
-    if (n.length === 12) return `año ${f.anio} completo`;
-    const seguidos = n.every((v, i) => i === 0 || v === n[i - 1] + 1);
-    const nom = (v) => EST_MESES[v - 1];
-    return (n.length > 2 && seguidos ? `${nom(n[0])} a ${nom(n[n.length - 1])}` : n.map(nom).join(', ')) + ` de ${f.anio}`;
+    return n.length === 12 ? `año ${f.anio} completo` : `${estListaMeses(n)} de ${f.anio}`;
   }
   return 'todo el historial';
 }
@@ -107,7 +126,8 @@ async function cargarEstadisticas() {
   const cont = document.getElementById('estadisticasContenido');
   if (!cont) return;
   estIniciarSelectores();
-  cont.innerHTML = '<p style="color:#666;">Cargando…</p>';
+  estPintarFiltro();
+  cont.innerHTML = '<p class="est-vacio">Cargando…</p>';
   try {
     const qs = new URLSearchParams({
       limite: '10', ordenProductos: estOrdProd.col, dirProductos: estOrdProd.dir, ordenClientes: estOrdCli.col, dirClientes: estOrdCli.dir
@@ -118,19 +138,19 @@ async function cargarEstadisticas() {
     estDatos = await estPedir(`/admin/estadisticas/pedidos?${qs}`);
     estRender(estDatos);
   } catch (e) {
-    cont.innerHTML = `<p style="color:#c5221f;">❌ ${cajaEscape(e.message)}</p>`;
+    cont.innerHTML = `<p class="est-vacio" style="color:#c5221f;">❌ ${cajaEscape(e.message)}</p>`;
   }
 }
 
-function estTarjeta(titulo, valor, color) {
-  return `<div class="stat-card"><div class="stat-label">${titulo}</div><div class="stat-value" style="color:${color};">${valor}</div></div>`;
-}
+// ---------- Piezas de pantalla ----------
+const estKpi = (titulo, valor, principal) => `<div class="est-kpi${principal ? ' principal' : ''}"><span class="est-kpi-label">${titulo}</span><span class="est-kpi-valor">${valor}</span></div>`;
 
 // Título de columna que se puede tocar para ordenar. tabla: 'prod' | 'cli' | 'mes'
 function estTh(tabla, col, texto, derecha) {
   const o = tabla === 'prod' ? estOrdProd : tabla === 'cli' ? estOrdCli : estOrdMes;
-  const flecha = o.col === col ? (o.dir === 'asc' ? ' ▲' : ' ▼') : ' <span style="color:#bbb;">↕</span>';
-  return `<th style="cursor:pointer;user-select:none;white-space:nowrap;${derecha ? 'text-align:right;' : ''}" onclick="estOrdenar('${tabla}','${col}')" title="Tocá para ordenar">${texto}${flecha}</th>`;
+  const activa = o.col === col;
+  const flecha = activa ? (o.dir === 'asc' ? '▲' : '▼') : '↕';
+  return `<th class="ord${activa ? ' activa' : ''}${derecha ? ' num' : ''}" onclick="estOrdenar('${tabla}','${col}')" title="Tocá para ordenar">${texto}<span class="est-flecha">${flecha}</span></th>`;
 }
 const EST_TEXTO = { prod: ['producto'], cli: ['nombre'], mes: ['mes'] };
 function estOrdenar(tabla, col) {
@@ -141,15 +161,25 @@ function estOrdenar(tabla, col) {
   else cargarEstadisticas();                // top 10: el servidor busca los 10 primeros según la columna elegida
 }
 
+// Ejes y globos de los gráficos con el mismo formato que el resto de la pantalla
+const estOpcionesGrafico = (dinero) => ({
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => dinero ? formatearMonto(c.parsed.y) : estNum(c.parsed.y) } } },
+  scales: {
+    x: { grid: { display: false } },
+    y: { beginAtZero: true, grid: { color: '#eef0f5' }, border: { display: false },
+         ticks: dinero ? { callback: (v) => '$' + new Intl.NumberFormat('es-AR', { notation: 'compact' }).format(v) } : { precision: 0 } }
+  }
+});
+
 function estRender(d) {
   const r = d.resumen;
   estGraficos.forEach(g => g.destroy());
-  estGraficos = [];
+  estGraficos = []; estGraficoProducto = null;
   const cont = document.getElementById('estadisticasContenido');
-  const periodo = `<p style="margin:0 0 10px;font-size:14px;color:#333;">📅 Período: <strong>${cajaEscape(estTextoPeriodo())}</strong> · solo pedidos entregados</p>`;
 
   if (r.pedidos === 0) {
-    cont.innerHTML = periodo + '<div class="card" style="padding:24px;color:#666;">No hay pedidos entregados en este período.</div>';
+    cont.innerHTML = '<section class="est-seccion"><p class="est-vacio">No hay pedidos entregados en este período. Probá con otro rango de fechas o de meses.</p></section>';
     return;
   }
   const mesesOrd = [...d.por_mes].sort((a, b) => {
@@ -157,63 +187,88 @@ function estRender(d) {
     const c = typeof x === 'string' ? x.localeCompare(y) : x - y;
     return estOrdMes.dir === 'asc' ? c : -c;
   });
-  const filasMes = mesesOrd.map(m => `<tr><td>${estMes(m.mes)}</td><td style="text-align:right;">${m.pedidos}</td><td style="text-align:right;">${formatearMonto(m.facturacion)}</td><td style="text-align:right;">${formatearMonto(m.ticket_promedio)}</td><td style="text-align:right;">${estNum(m.unidades)}</td><td style="text-align:right;">${m.clientes}</td></tr>`).join('');
-  const filasProd = d.top_productos.map((p, i) => `<tr class="est-fila-prod" data-id="${p.producto_id}" data-nombre="${cajaEscape(p.producto)}" style="cursor:pointer;" title="Ver mes a mes"><td>${i + 1}</td><td>${cajaEscape(p.producto)}</td><td style="text-align:right;"><strong>${estNum(p.pedidos)}</strong></td><td style="text-align:right;">${estNum(p.unidades)}</td><td style="text-align:right;">${p.clientes}</td></tr>`).join('');
-  const filasCli = d.top_clientes.map((c, i) => `<tr><td>${i + 1}</td><td>${cajaEscape(c.codigo)}</td><td>${cajaEscape(c.nombre)}</td><td style="text-align:right;">${c.pedidos}</td><td style="text-align:right;"><strong>${formatearMonto(c.gasto_total)}</strong></td><td style="text-align:right;">${formatearMonto(c.ticket_promedio)}</td><td>${cajaEscape(String(c.primer_pedido).slice(0, 10))}</td><td>${cajaEscape(String(c.ultimo_pedido).slice(0, 10))}</td></tr>`).join('');
+  const filasMes = mesesOrd.map(m => `<tr><td class="fuerte">${estMes(m.mes)}</td><td class="num">${estNum(m.pedidos)}</td><td class="num">${formatearMonto(m.facturacion)}</td><td class="num">${formatearMonto(m.ticket_promedio)}</td><td class="num">${estNum(m.unidades)}</td><td class="num">${estNum(m.clientes)}</td></tr>`).join('');
+  const filasProd = d.top_productos.map((p, i) => `<tr class="est-fila-prod" data-id="${p.producto_id}" data-nombre="${cajaEscape(p.producto)}" title="Tocá para ver mes a mes"><td class="rango">${i + 1}</td><td class="fuerte">${cajaEscape(p.producto)}</td><td class="num fuerte">${estNum(p.pedidos)}</td><td class="num">${estNum(p.unidades)}</td><td class="num">${estNum(p.clientes)}</td></tr>`).join('');
+  const filasCli = d.top_clientes.map((c, i) => `<tr><td class="rango">${i + 1}</td><td>${cajaEscape(c.codigo)}</td><td class="fuerte">${cajaEscape(c.nombre)}</td><td class="num">${estNum(c.pedidos)}</td><td class="num fuerte">${formatearMonto(c.gasto_total)}</td><td class="num">${formatearMonto(c.ticket_promedio)}</td><td class="num">${estFechaCorta(c.primer_pedido)}</td><td class="num">${estFechaCorta(c.ultimo_pedido)}</td></tr>`).join('');
 
-  cont.innerHTML = periodo + `
-    <div class="caja-resumen-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:8px;">
-      ${estTarjeta('Pedidos entregados', estNum(r.pedidos), '#1565c0')}
-      ${estTarjeta('Facturación', formatearMonto(r.facturacion), '#4caf50')}
-      ${estTarjeta('Ticket promedio', formatearMonto(r.ticket_promedio), '#7f1f6e')}
-      ${estTarjeta('Unidades vendidas', estNum(r.unidades), '#f57f17')}
-      ${estTarjeta('Clientes con compras', estNum(r.clientes), '#00838f')}
+  cont.innerHTML = `
+    <div class="est-kpis">
+      ${estKpi('Facturación', formatearMonto(r.facturacion), true)}
+      ${estKpi('Pedidos entregados', estNum(r.pedidos))}
+      ${estKpi('Ticket promedio', formatearMonto(r.ticket_promedio))}
+      ${estKpi('Unidades vendidas', estNum(r.unidades))}
+      ${estKpi('Clientes con compras', estNum(r.clientes))}
     </div>
-    <p style="font-size:12px;color:#777;margin:0 0 16px;">Todo lo de esta pantalla (tarjetas, gráficos y tablas) usa el período de arriba. Cuenta pedidos entregados por su <strong>fecha de pedido</strong>.
-      Mide lo <strong>vendido</strong> (suma de totales), no lo cobrado: eso está en Caja.
-      <strong>Ticket promedio</strong> = facturación ÷ pedidos. <strong>Unidades</strong> = piezas sueltas (30 vasos suman 30).
-      ${r.pedidos_sin_ficha ? `<br>⚠️ ${r.pedidos_sin_ficha} pedido(s) no están asociados a la ficha de un cliente y no entran en "Clientes".` : ''}</p>
+    ${r.pedidos_sin_ficha ? `<div class="est-aviso">⚠️ ${r.pedidos_sin_ficha} pedido(s) no están asociados a la ficha de un cliente: cuentan en facturación y pedidos, pero no en "Clientes".</div>` : ''}
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:20px;">
-      <div style="background:#fff;border-radius:10px;padding:14px;"><h3 style="margin:0 0 8px;font-size:15px;">Facturación por mes</h3><canvas id="estGrafFact" height="200"></canvas></div>
-      <div style="background:#fff;border-radius:10px;padding:14px;"><h3 style="margin:0 0 8px;font-size:15px;">Pedidos por mes</h3><canvas id="estGrafPed" height="200"></canvas></div>
+    <div class="est-graficos">
+      <section class="est-seccion"><div class="est-seccion-cab"><h3>Facturación por mes</h3></div><div class="est-grafico-caja"><canvas id="estGrafFact"></canvas></div></section>
+      <section class="est-seccion"><div class="est-seccion-cab"><h3>Pedidos por mes</h3></div><div class="est-grafico-caja"><canvas id="estGrafPed"></canvas></div></section>
     </div>
 
-    <h3>Mes a mes</h3>
-    <div style="overflow-x:auto;background:#fff;border-radius:10px;margin-bottom:24px;"><table class="admin-table" style="width:100%;">
-      <thead><tr>${estTh('mes', 'mes', 'Mes')}${estTh('mes', 'pedidos', 'Pedidos', true)}${estTh('mes', 'facturacion', 'Facturación', true)}${estTh('mes', 'ticket_promedio', 'Ticket promedio', true)}${estTh('mes', 'unidades', 'Unidades', true)}${estTh('mes', 'clientes', 'Clientes', true)}</tr></thead>
-      <tbody>${filasMes}</tbody></table></div>
+    <section class="est-seccion">
+      <div class="est-seccion-cab"><h3>Mes a mes</h3></div>
+      <div class="est-tabla-wrap"><table class="est-tabla">
+        <thead><tr>${estTh('mes', 'mes', 'Mes')}${estTh('mes', 'pedidos', 'Pedidos', true)}${estTh('mes', 'facturacion', 'Facturación', true)}${estTh('mes', 'ticket_promedio', 'Ticket promedio', true)}${estTh('mes', 'unidades', 'Unidades', true)}${estTh('mes', 'clientes', 'Clientes', true)}</tr></thead>
+        <tbody>${filasMes}</tbody></table></div>
+    </section>
 
-    <h3>Productos <span style="font-weight:400;font-size:12px;color:#777;">(los 10 primeros según la columna elegida · tocá un producto para verlo mes a mes)</span></h3>
-    <div style="overflow-x:auto;background:#fff;border-radius:10px;margin-bottom:8px;"><table class="admin-table" style="width:100%;">
-      <thead><tr><th>#</th>${estTh('prod', 'producto', 'Producto')}${estTh('prod', 'ventas', 'Ventas', true)}${estTh('prod', 'unidades', 'Unidades', true)}${estTh('prod', 'clientes', 'Clientes', true)}</tr></thead>
-      <tbody>${filasProd || '<tr><td colspan="5" style="color:#666;">Sin productos asociados.</td></tr>'}</tbody></table></div>
-    <p style="font-size:12px;color:#777;margin:0 0 24px;"><strong>Ventas</strong> = en cuántos pedidos aparece el producto (un pedido de 30 vasos es 1 venta, igual que un pedido de 1 topper), para poder compararlos. <strong>Unidades</strong> = piezas sueltas, útil para calcular stock.
-      Los productos que ya no se venden y están solo en las notas del pedido no figuran acá.</p>
-    <div id="estProductoMeses" style="margin-bottom:24px;"></div>
+    <section class="est-seccion">
+      <div class="est-seccion-cab"><h3>Productos</h3><span class="est-nota">10 primeros · Ventas = pedidos en que aparece · Unidades = piezas sueltas · tocá un producto para verlo mes a mes</span></div>
+      <div class="est-tabla-wrap"><table class="est-tabla">
+        <thead><tr><th class="rango">#</th>${estTh('prod', 'producto', 'Producto')}${estTh('prod', 'ventas', 'Ventas', true)}${estTh('prod', 'unidades', 'Unidades', true)}${estTh('prod', 'clientes', 'Clientes', true)}</tr></thead>
+        <tbody>${filasProd || '<tr><td colspan="5" class="est-vacio">Sin productos asociados.</td></tr>'}</tbody></table></div>
+      <div id="estProductoMeses"></div>
+    </section>
 
-    <h3>Clientes <span style="font-weight:400;font-size:12px;color:#777;">(los 10 primeros según la columna elegida)</span></h3>
-    <div style="overflow-x:auto;background:#fff;border-radius:10px;"><table class="admin-table" style="width:100%;">
-      <thead><tr><th>#</th><th>Código</th>${estTh('cli', 'nombre', 'Cliente')}${estTh('cli', 'pedidos', 'Pedidos', true)}${estTh('cli', 'gasto', 'Gasto total', true)}${estTh('cli', 'ticket', 'Ticket promedio', true)}${estTh('cli', 'primero', 'Primer pedido')}${estTh('cli', 'ultimo', 'Último pedido')}</tr></thead>
-      <tbody>${filasCli}</tbody></table></div>`;
+    <section class="est-seccion">
+      <div class="est-seccion-cab"><h3>Clientes</h3><span class="est-nota">10 primeros según la columna elegida</span></div>
+      <div class="est-tabla-wrap"><table class="est-tabla">
+        <thead><tr><th class="rango">#</th><th>Código</th>${estTh('cli', 'nombre', 'Cliente')}${estTh('cli', 'pedidos', 'Pedidos', true)}${estTh('cli', 'gasto', 'Gasto total', true)}${estTh('cli', 'ticket', 'Ticket promedio', true)}${estTh('cli', 'primero', 'Primer pedido', true)}${estTh('cli', 'ultimo', 'Último pedido', true)}</tr></thead>
+        <tbody>${filasCli}</tbody></table></div>
+    </section>
+
+    <details class="est-ayuda">
+      <summary>Cómo se calculan estos números</summary>
+      <ul>
+        <li>Solo cuentan los pedidos <strong>entregados</strong>, por su <strong>fecha de pedido</strong>.</li>
+        <li><strong>Facturación</strong> es lo vendido (suma de los totales de los pedidos), no lo cobrado: eso está en Caja.</li>
+        <li><strong>Ticket promedio</strong> = facturación ÷ pedidos.</li>
+        <li><strong>Ventas</strong> de un producto = en cuántos pedidos aparece (30 vasos en un pedido es 1 venta, igual que 1 topper). <strong>Unidades</strong> = piezas sueltas, útil para calcular stock.</li>
+        <li>Los productos que ya no se venden y figuran solo en las notas de un pedido no aparecen en el ranking de productos.</li>
+      </ul>
+    </details>`;
 
   const etiquetas = d.por_mes.map(m => estMes(m.mes));
-  const opciones = { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } };
-  estGraficos.push(new Chart(document.getElementById('estGrafFact'), { type: 'bar', data: { labels: etiquetas, datasets: [{ data: d.por_mes.map(m => m.facturacion), backgroundColor: '#4caf50' }] }, options: opciones }));
-  estGraficos.push(new Chart(document.getElementById('estGrafPed'), { type: 'bar', data: { labels: etiquetas, datasets: [{ data: d.por_mes.map(m => m.pedidos), backgroundColor: '#1565c0' }] }, options: enteros }));
+  const barra = (id, datos, dinero) => estGraficos.push(new Chart(document.getElementById(id), {
+    type: 'bar', data: { labels: etiquetas, datasets: [{ data: datos, backgroundColor: EST_MARCA, borderRadius: 4, maxBarThickness: 44 }] }, options: estOpcionesGrafico(dinero)
+  }));
+  barra('estGrafFact', d.por_mes.map(m => m.facturacion), true);
+  barra('estGrafPed', d.por_mes.map(m => m.pedidos), false);
 
-  cont.querySelectorAll('.est-fila-prod').forEach(tr => tr.addEventListener('click', () => estProductoPorMes(tr.dataset.id, tr.dataset.nombre)));
+  cont.querySelectorAll('.est-fila-prod').forEach(tr => tr.addEventListener('click', () => estProductoPorMes(tr, tr.dataset.id, tr.dataset.nombre)));
 }
 
-async function estProductoPorMes(id, nombre) {
+async function estProductoPorMes(fila, id, nombre) {
   const caja = document.getElementById('estProductoMeses');
-  caja.innerHTML = '<p style="color:#666;">Cargando…</p>';
+  document.querySelectorAll('.est-fila-prod.elegida').forEach(f => f.classList.remove('elegida'));
+  fila.classList.add('elegida');
+  caja.innerHTML = '<div class="est-detalle-prod"><p class="est-nota">Cargando…</p></div>';
   try {
     const filas = await estPedir(`/admin/estadisticas/productos/${id}/por-mes`);
-    caja.innerHTML = `<div style="background:#fff;border-radius:10px;padding:14px;"><h3 style="margin:0 0 8px;font-size:15px;">${nombre}: unidades por mes <span style="font-weight:400;font-size:12px;color:#777;">(todo el historial, sin el filtro de arriba)</span></h3><canvas id="estGrafProd" height="160"></canvas></div>`;
-    estGraficos.push(new Chart(document.getElementById('estGrafProd'), { type: 'bar', data: { labels: filas.map(f => estMes(f.mes)), datasets: [{ data: filas.map(f => f.unidades), backgroundColor: '#f57f17' }] }, options: enteros }));
+    caja.innerHTML = `<div class="est-detalle-prod"><div class="est-detalle-cab"><div>${nombre}: unidades por mes <span>· todo el historial, sin el filtro de arriba</span></div><button type="button" class="est-cerrar" onclick="estCerrarProducto()">Cerrar ✕</button></div><div class="est-grafico-caja" style="padding:0;height:200px;"><canvas id="estGrafProd"></canvas></div></div>`;
+    if (estGraficoProducto) estGraficoProducto.destroy();
+    estGraficoProducto = new Chart(document.getElementById('estGrafProd'), {
+      type: 'bar', data: { labels: filas.map(f => estMes(f.mes)), datasets: [{ data: filas.map(f => f.unidades), backgroundColor: '#a01f8a', borderRadius: 4, maxBarThickness: 44 }] }, options: estOpcionesGrafico(false)
+    });
+    estGraficos.push(estGraficoProducto);
     caja.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (e) {
-    caja.innerHTML = `<p style="color:#c5221f;">❌ ${cajaEscape(e.message)}</p>`;
+    caja.innerHTML = `<div class="est-detalle-prod"><p class="est-nota" style="color:#c5221f;">❌ ${cajaEscape(e.message)}</p></div>`;
   }
+}
+function estCerrarProducto() {
+  document.getElementById('estProductoMeses').innerHTML = '';
+  document.querySelectorAll('.est-fila-prod.elegida').forEach(f => f.classList.remove('elegida'));
+  if (estGraficoProducto) { estGraficoProducto.destroy(); estGraficos = estGraficos.filter(g => g !== estGraficoProducto); estGraficoProducto = null; }
 }

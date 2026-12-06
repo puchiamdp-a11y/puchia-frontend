@@ -6,7 +6,7 @@
     <title>Puchia Admin - Resumen</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/common.css">
-    <link rel="stylesheet" href="../css/admin.css?v=2026100903">
+    <link rel="stylesheet" href="../css/admin.css?v=2026120701">
     <link rel="stylesheet" href="../css/admin-responsive.css?v=2026090721">
     <link rel="stylesheet" href="../css/admin-clientes-responsive.css?v=2026090721">
     <!-- Quill.js CDN -->
@@ -582,26 +582,46 @@
 
             <!-- ESTADÍSTICAS PAGE -->
             <div id="estadisticas-page" class="page" style="display: none;">
-                <h1 class="page-title">Estadísticas de pedidos</h1>
-                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
-                    <label style="font-size:12px;color:#555;">Desde<br><input type="date" id="estDesde"></label>
-                    <label style="font-size:12px;color:#555;">Hasta<br><input type="date" id="estHasta"></label>
-                    <button class="btn btn-primary" onclick="estVerFechas()">Ver fechas</button>
-                    <button class="btn btn-secondary" onclick="estAtajo('mes')">Mes actual</button>
-                    <button class="btn btn-secondary" onclick="estAtajo('anio')">Año actual</button>
-                    <button class="btn btn-secondary" onclick="estTodo()">Todo el historial</button>
+                <div class="est-cabecera">
+                    <h1 class="page-title">Estadísticas de pedidos</h1>
+                    <p class="est-periodo" id="estPeriodo"></p>
                 </div>
-                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;">
-                    <label style="font-size:12px;color:#555;">Año<br><select id="estAnio"></select></label>
-                    <div style="font-size:12px;color:#555;position:relative;">Meses<br>
-                        <button type="button" class="btn btn-secondary" id="estMesesBtn" onclick="estAbrirMeses()" style="min-width:190px;text-align:left;">Todos los meses ▾</button>
-                        <div id="estMesesPanel" style="display:none;position:absolute;z-index:20;top:100%;left:0;background:#fff;border:1px solid #ddd;border-radius:8px;padding:10px;box-shadow:0 4px 14px rgba(0,0,0,.15);width:230px;">
-                            <div id="estMesesLista" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px;color:#333;"></div>
-                            <div style="margin-top:8px;font-size:12px;"><a href="#" onclick="estMarcarMeses(true);return false;">Todos</a> · <a href="#" onclick="estMarcarMeses(false);return false;">Ninguno</a></div>
+
+                <div class="est-filtros">
+                    <div class="est-grupo">
+                        <span class="est-grupo-titulo">Período rápido</span>
+                        <div class="est-segmentos">
+                            <button type="button" class="est-seg" data-atajo="mes" onclick="estAtajo('mes')">Mes actual</button>
+                            <button type="button" class="est-seg" data-atajo="anio" onclick="estAtajo('anio')">Año actual</button>
+                            <button type="button" class="est-seg" data-atajo="todo" onclick="estTodo()">Todo el historial</button>
                         </div>
                     </div>
-                    <button class="btn btn-primary" onclick="estVerMeses()">Ver meses</button>
+                    <div class="est-grupo" id="estGrupoMeses">
+                        <span class="est-grupo-titulo">Por meses</span>
+                        <div class="est-fila">
+                            <select id="estAnio" class="est-control" onchange="estVerMeses()" aria-label="Año"></select>
+                            <div class="est-desplegable">
+                                <button type="button" id="estMesesBtn" class="est-control est-boton-meses" onclick="estAbrirMeses()">Todos los meses</button>
+                                <div id="estMesesPanel" class="est-panel" style="display:none;">
+                                    <div id="estMesesLista" class="est-meses-lista"></div>
+                                    <div class="est-panel-pie">
+                                        <span class="est-panel-enlaces"><a href="#" onclick="estMarcarMeses(true);return false;">Todos</a><a href="#" onclick="estMarcarMeses(false);return false;">Ninguno</a></span>
+                                        <button type="button" class="est-aplicar" onclick="estVerMeses()">Aplicar</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="est-grupo" id="estGrupoFechas">
+                        <span class="est-grupo-titulo">Por fechas</span>
+                        <div class="est-fila">
+                            <input type="date" id="estDesde" class="est-control" onchange="estFechasCambio()" aria-label="Desde">
+                            <span class="est-guion">a</span>
+                            <input type="date" id="estHasta" class="est-control" onchange="estFechasCambio()" aria-label="Hasta">
+                        </div>
+                    </div>
                 </div>
+
                 <div id="estadisticasContenido"></div>
             </div>
 
@@ -637,7 +657,7 @@
     <script src="../js/admin-materiales.js?v=2026100801"></script>
     <script src="../js/admin-ordenes-io.js?v=2026100202"></script>
     <script src="../js/admin-pedidos-historicos.js?v=2026120501"></script>
-    <script src="../js/admin-estadisticas.js?v=2026120601"></script>
+    <script src="../js/admin-estadisticas.js?v=2026120701"></script>
     <script src="../js/admin-excel-extra.js?v=2026100905"></script>
     <script src="../js/admin-cliente-buscador.js?v=2026100901"></script>
 
