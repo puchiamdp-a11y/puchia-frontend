@@ -2507,7 +2507,7 @@ function datosFilaOrden(rowId) {
     panel.querySelectorAll('input[data-opcion-id]').forEach(inp => {
       const c = parseInt(inp.value) || 0;
       if (c > 0) {
-        selecciones.push({ opcion_id: Number(inp.dataset.opcionId), cantidad: c });
+        selecciones.push({ opcion_id: Number(inp.dataset.opcionId), cantidad: c, ...(inp.dataset.precioManual === '1' ? { precio_unitario: Number(inp.dataset.precio) } : {}) });
         subtotal += Number(inp.dataset.precio) * c;
         cantidad += c;
       }
@@ -2624,6 +2624,16 @@ function actualizarFilaProducto(rowId) {
   actualizarTotalOrden();
 }
 
+// Precio acordado de una opción (familiares, convenios): reemplaza el de lista solo en este pedido
+function precioOpcionManual(rowId, inp) {
+  const qty = inp.closest('label').querySelector('input[data-opcion-id]');
+  const v = parseFloat(inp.value);
+  qty.dataset.precio = Number.isFinite(v) && v >= 0 ? v : 0;
+  qty.dataset.precioManual = '1';
+  inp.style.borderColor = '#f59e0b';
+  actualizarFilaProducto(rowId);
+}
+
 // Panel de opciones de una fila del pedido manual: cantidad por opción, con su precio y lo que hay disponible
 function mostrarOpcionesFila(rowId, producto) {
   const contenedor = document.getElementById(`variantesContainer_${rowId}`);
@@ -2639,7 +2649,9 @@ function mostrarOpcionesFila(rowId, producto) {
     const nota = o.disponibles >= UMBRAL_STOCK_ILIMITADO ? '' : ` · ${o.disponibles} disponibles`;
     return `<label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:4px;">
       <input type="number" min="0" ${tope} step="1" value="0" data-opcion-id="${o.id}" data-precio="${precio}" oninput="actualizarFilaProducto(${rowId})" style="width:70px;padding:5px;border:1px solid #ddd;border-radius:6px;font-size:13px;text-align:right;">
-      <span><strong>${escInsumo(o.nombre)}</strong> · $${precio.toFixed(2)}${nota}</span>
+      <span><strong>${escInsumo(o.nombre)}</strong> · $</span>
+      <input type="number" class="opcPrecio" min="0" step="0.01" value="${precio}" title="Podés cambiar el precio unitario (familiares, convenios)" oninput="precioOpcionManual(${rowId}, this)" style="width:90px;padding:5px;border:1px solid #ddd;border-radius:6px;font-size:13px;text-align:right;">
+      <span>${nota}</span>
     </label>`;
   }).join('') + '</div>';
   contenedor.style.display = 'block';
