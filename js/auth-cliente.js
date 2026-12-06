@@ -2,7 +2,7 @@
    AUTH-CLIENTE.JS - Autenticación de Clientes
    ═════════════════════════════════════════════════════════════════ */
 
-const API_BASE_URL = window.API_BASE_URL || 'https://puchia-backend-production.up.railway.app/api/v1';
+const CLIENTE_API_BASE = window.API_BASE_URL || 'https://puchia-backend-production.up.railway.app/api/v1';
 const TOKEN_KEY = 'puchia_cliente_token';
 const USER_KEY  = 'puchia_cliente_user';
 
@@ -32,10 +32,14 @@ function isClienteLoggedIn() {
     return !!getClienteToken();
 }
 
+// Sin sesión se manda a crear cuenta (registro.html empieza preguntando si ya compró antes, por teléfono).
+// Devuelve false si redirigió, para que la página no siga cargando datos.
 function requireLogin() {
     if (!isClienteLoggedIn()) {
-        window.location.href = 'login.html';
+        window.location.href = 'registro.html';
+        return false;
     }
+    return true;
 }
 
 function clienteLogout() {
@@ -45,15 +49,20 @@ function clienteLogout() {
 
 async function apiClienteGet(endpoint) {
     const token = getClienteToken();
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const response = await fetch(`${CLIENTE_API_BASE}${endpoint}`, {
         method: 'GET',
         headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`
         }
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || `Error ${response.status}`);
+    let data = {};
+    try { data = await response.json(); } catch {}
+    if (!response.ok) {
+        const err = new Error(data.message || data.error || `Error ${response.status}`);
+        err.status = response.status;
+        throw err;
+    }
     return data;
 }
 
@@ -69,7 +78,7 @@ function getMensajeError(status, mensaje) {
 }
 
 async function apiClientePost(endpoint, body) {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const response = await fetch(`${CLIENTE_API_BASE}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
@@ -88,7 +97,7 @@ async function apiClientePost(endpoint, body) {
 
 async function apiClienteCheckWhatsapp(whatsapp) {
     try {
-        const response = await fetch(`${API_BASE_URL}/clientes/check-whatsapp`, {
+        const response = await fetch(`${CLIENTE_API_BASE}/clientes/check-whatsapp`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ whatsapp })
@@ -103,7 +112,7 @@ async function apiClienteCheckWhatsapp(whatsapp) {
 }
 
 async function apiClientePostNoAuth(endpoint, body) {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const response = await fetch(`${CLIENTE_API_BASE}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)

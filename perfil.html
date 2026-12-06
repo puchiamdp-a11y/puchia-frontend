@@ -411,9 +411,6 @@
                             <div class="user-info-value" id="infoDesde">—</div>
                         </div>
                     </div>
-                    <div style="text-align:center; padding-top:8px;">
-                        <span class="badge-cliente">✓ Cliente verificado</span>
-                    </div>
                     <button class="btn-logout" onclick="clienteLogout()">
                         Cerrar sesión
                     </button>
@@ -479,7 +476,7 @@
     <script src="js/global-search.js?v=2026082901"></script>
     <script src="js/auth-cliente.js"></script>
     <script>
-        requireLogin();
+        if (!requireLogin()) throw new Error('Sin sesión: redirigiendo a registro');
 
         const ESTADOS_BADGE = {
             pendiente:  'badge-pendiente',
@@ -609,10 +606,15 @@
                 saveClienteUser(user);
                 renderUserCard(user);
             } catch (err) {
-                if (err.message?.includes('401') || err.message?.toLowerCase().includes('token')) {
+                if (err.status === 401) {
+                    // Sesión vencida o token inválido: se limpia y se pide iniciar sesión
                     clearClienteSession();
                     window.location.href = 'login.html';
+                    return;
                 }
+                // Otro error (servidor caído, etc.): no dejar la pantalla en "Cargando..."
+                document.getElementById('userName').textContent = 'No pudimos cargar tu perfil';
+                document.getElementById('userEmail') && (document.getElementById('userEmail').textContent = 'Intentá de nuevo en unos minutos');
             }
         }
 
