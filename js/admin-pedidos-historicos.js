@@ -173,6 +173,7 @@ async function histSimular() {
 
 function histMostrarResumen(r) {
   histNoReconocidos = r.lineas_no_reconocidas || [];
+  histRepetidos = r.duplicadas_detalle || [];
   const anios = Object.entries(r.por_anio).sort().map(([a, n]) => `<strong>${n}</strong> en ${a}`).join(' · ');
   const top = (r.top_productos || []).slice(0, 5).map(p => `<li>${cajaEscape(p.producto)}: <strong>${p.unidades}</strong> u.</li>`).join('');
   const muestra = (r.muestra || []).map(m => `
@@ -191,8 +192,10 @@ function histMostrarResumen(r) {
   const avisosHtml = r.total_avisos > 0 ? `<details style="background:#f5f5f5;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12px;">
       <summary style="cursor:pointer;"><strong>${r.total_avisos}</strong> aviso(s) para revisar (no frenan la carga)</summary>
       <div style="max-height:160px;overflow:auto;margin-top:6px;">${(r.avisos || []).map(a => `<div style="padding:2px 0;">${cajaEscape(a)}</div>`).join('')}${r.total_avisos > (r.avisos || []).length ? `<div>… y ${r.total_avisos - r.avisos.length} más</div>` : ''}</div></details>` : '';
-  const aviso = dup > 0 ? `<div style="background:#fff3cd;border:1px solid #ffe69c;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;">
-      ⚠️ <strong>${r.duplicadas}</strong> pedido(s) ya están cargados y <strong>${r.duplicadas_en_archivo}</strong> se repiten dentro del archivo (mismo cliente, día y total). Si confirmás, se van a <strong>duplicar</strong>.</div>` : '';
+  const aviso = dup > 0 ? `<details open style="background:#fff3cd;border:1px solid #ffe69c;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;">
+      <summary style="cursor:pointer;">⚠️ <strong>${r.duplicadas}</strong> pedido(s) ya están cargados y <strong>${r.duplicadas_en_archivo}</strong> se repiten dentro del archivo (mismo cliente, día y total). Si confirmás, se van a <strong>duplicar</strong>. Puede ser un error de copiado o dos pedidos iguales de verdad: revisalos.</summary>
+      <button class="btn btn-secondary" style="margin-top:8px;" onclick="histExportarRepetidos()">📥 Descargar la lista en Excel</button>
+      <div style="max-height:200px;overflow:auto;margin-top:8px;">${(r.duplicadas_detalle || []).map(x => `<div style="padding:3px 0;border-top:1px solid #f0e2bd;"><strong>Fila ${x.fila}</strong> · ${cajaEscape(x.cliente)} · ${cajaEscape(x.fecha)} · ${formatearMonto(x.total)} <span style="color:#777;">— ${cajaEscape(x.motivo)}</span></div>`).join('')}${(r.duplicadas_detalle || []).length < dup ? '<div style="color:#777;">… hay más; descargá el Excel.</div>' : ''}</div></details>` : '';
 
   cajaAbrirModal(`
     <h2 style="margin:0 0 14px; color:#7f1f6e;">Confirmar importación de pedidos históricos</h2>
@@ -220,12 +223,21 @@ function histMostrarResumen(r) {
 }
 
 let histNoReconocidos = [];
+let histRepetidos = [];
 function histExportarNoReconocidos() {
   const filas = histNoReconocidos.map(x => ({ 'Fila de tu Excel': x.fila, 'Código cliente': x.codigo, 'Nombre': x.nombre, 'Fecha': x.fecha, 'Texto que no se reconoció': x.texto, 'Motivo': x.motivo, '¿Será?': x.sugerencia || '' }));
   const ws = XLSX.utils.json_to_sheet(filas);
   ws['!cols'] = [{ wch: 14 }, { wch: 14 }, { wch: 26 }, { wch: 12 }, { wch: 60 }, { wch: 40 }, { wch: 40 }];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'No reconocidos');
   XLSX.writeFile(wb, `pedidos_no_reconocidos_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+function histExportarRepetidos() {
+  const filas = histRepetidos.map(x => ({ 'Fila de tu Excel': x.fila, 'Es igual a la fila': x.repetida_de_fila || '(ya cargado en el sistema)', 'Cliente': x.cliente, 'Fecha': x.fecha, 'Total': x.total, 'Motivo': x.motivo }));
+  const ws = XLSX.utils.json_to_sheet(filas);
+  ws['!cols'] = [{ wch: 14 }, { wch: 22 }, { wch: 36 }, { wch: 12 }, { wch: 12 }, { wch: 40 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Pedidos repetidos');
+  XLSX.writeFile(wb, `pedidos_repetidos_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 function histCancelar() { histPendiente = null; cerrarModalImportacionCaja(); }
