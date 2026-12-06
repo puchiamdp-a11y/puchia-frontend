@@ -2453,7 +2453,10 @@ function agregarProductoRow() {
     <td style="padding: 8px; border-bottom: 1px solid #eee;">
       <input type="number" id="cantidadInput_${rowId}" value="1" min="1" style="width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 6px; text-align: right; font-size: 13px;">
     </td>
-    <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right; font-size: 13px;" id="precioCell_${rowId}">$0.00</td>
+    <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right; font-size: 13px;" id="precioCell_${rowId}">
+      <input type="number" id="precioInput_${rowId}" min="0" step="0.01" value="0" title="Podés cambiar el precio unitario (familiares, convenios)" oninput="precioManualFila(${rowId})" style="width: 90px; padding: 6px; border: 1px solid #ddd; border-radius: 6px; text-align: right; font-size: 13px;">
+      <span id="precioTexto_${rowId}" style="display: none;">según opción</span>
+    </td>
     <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right; font-size: 13px; font-weight: 600;" id="subtotalCell_${rowId}">$0.00</td>
     <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: center;">
       <button type="button" id="deleteBtn_${rowId}" style="background: none; border: none; color: #d32f2f; cursor: pointer; font-size: 18px;">×</button>
@@ -2468,6 +2471,8 @@ function agregarProductoRow() {
 
   select.addEventListener('change', () => {
     console.log(`✅ [EVENTO] Select cambió, rowId: ${rowId}`);
+    const precioInp = document.getElementById(`precioInput_${rowId}`);
+    if (precioInp) precioInp.dataset.manual = '';
     actualizarFilaProducto(rowId);
     actualizarVariantesProducto(rowId);
   });
@@ -2521,10 +2526,28 @@ function datosFilaOrden(rowId) {
       if (id && c > 0) variantes.push({ insumo_variant_id: id, cantidad: c });
     });
     const total = variantes.reduce((a, v) => a + v.cantidad, 0);
-    return { productoId, conOpciones: false, conVariantes: true, variantes, cantidad: total, subtotal: precio * total, precio };
+    const pv = precioDeFila(rowId, precio);
+    return { productoId, conOpciones: false, conVariantes: true, variantes, cantidad: total, subtotal: pv.precio * total, precio: pv.precio, precioManual: pv.manual };
   }
   const cantidad = parseInt(cantidadInput.value) || 0;
-  return { productoId, conOpciones: false, cantidad, subtotal: precio * cantidad, precio };
+  const pf = precioDeFila(rowId, precio);
+  return { productoId, conOpciones: false, cantidad, subtotal: pf.precio * cantidad, precio: pf.precio, precioManual: pf.manual };
+}
+
+// Precio unitario de una fila: el de lista, o el que se escribió a mano (familiares, convenios)
+function precioDeFila(rowId, precioLista) {
+  const inp = document.getElementById(`precioInput_${rowId}`);
+  if (inp && inp.dataset.manual === '1') {
+    const v = parseFloat(inp.value);
+    return { precio: Number.isFinite(v) && v >= 0 ? v : 0, manual: true };
+  }
+  return { precio: precioLista, manual: false };
+}
+
+function precioManualFila(rowId) {
+  const inp = document.getElementById(`precioInput_${rowId}`);
+  if (inp) inp.dataset.manual = '1';
+  actualizarFilaProducto(rowId);
 }
 
 // Filas "variante + cantidad" de un producto de insumo (ej. un color y cuántas unidades de ese color)
@@ -2577,17 +2600,24 @@ function actualizarFilaProducto(rowId) {
   if (!cantidadInput) return;
 
   const datos = datosFilaOrden(rowId) || { conOpciones: false, cantidad: 0, subtotal: 0, precio: 0 };
+  const precioInput = document.getElementById(`precioInput_${rowId}`);
+  const precioTexto = document.getElementById(`precioTexto_${rowId}`);
+  // Combos y productos con opciones tienen precio fijo (el de cada opción / el del combo): no se edita
+  const precioFijo = datos.conOpciones || datos.esCombo;
+  if (precioInput) precioInput.style.display = precioFijo ? 'none' : '';
+  if (precioTexto) { precioTexto.style.display = precioFijo ? '' : 'none'; precioTexto.textContent = datos.conOpciones ? 'según opción' : `$${(datos.precio || 0).toFixed(2)}`; }
   if (datos.conOpciones) {
     cantidadInput.value = datos.cantidad;
     cantidadInput.readOnly = true;
-    precioCell.textContent = 'según opción';
   } else if (datos.conVariantes) {
     cantidadInput.value = datos.cantidad;
     cantidadInput.readOnly = true;
-    precioCell.textContent = `$${(datos.precio || 0).toFixed(2)}`;
   } else {
     cantidadInput.readOnly = false;
-    precioCell.textContent = `$${(datos.precio || 0).toFixed(2)}`;
+  }
+  if (precioInput && !precioFijo) {
+    if (precioInput.dataset.manual !== '1') precioInput.value = datos.precio || 0;
+    precioInput.style.borderColor = precioInput.dataset.manual === '1' ? '#f59e0b' : '#ddd';
   }
   subtotalCell.textContent = `$${datos.subtotal.toFixed(2)}`;
 
@@ -2882,7 +2912,7 @@ async function guardarOrden(e) {
       if (datosFila.variantes.length === 0) {
         productoConOpcionesSinElegir = productoConOpcionesSinElegir || select.options[select.selectedIndex].textContent.split(' - ')[0];
       } else {
-        items.push({ producto_id: datosFila.productoId, variantes: datosFila.variantes });
+        items.push({ producto_id: datosFila.productoId, variantes: datosFila.variantes, ...(datosFila.precioManual ? { precio_unitario: datosFila.precio } : {}) });
       }
       return;
     }
@@ -2892,6 +2922,7 @@ async function guardarOrden(e) {
 
     if (productoId && cantidad > 0) {
       const item = { producto_id: parseInt(productoId), cantidad };
+      if (datosFila && datosFila.precioManual) item.precio_unitario = datosFila.precio;
 
       // Recopilar variantes seleccionadas si existen
       const variantSelect = document.getElementById(`variantSelect_${rowId}`);
