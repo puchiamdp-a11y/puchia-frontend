@@ -583,13 +583,24 @@
             <!-- ESTADÍSTICAS PAGE -->
             <div id="estadisticas-page" class="page" style="display: none;">
                 <h1 class="page-title">Estadísticas de pedidos</h1>
-                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;">
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
                     <label style="font-size:12px;color:#555;">Desde<br><input type="date" id="estDesde"></label>
                     <label style="font-size:12px;color:#555;">Hasta<br><input type="date" id="estHasta"></label>
-                    <button class="btn btn-primary" onclick="cargarEstadisticas()">Ver</button>
+                    <button class="btn btn-primary" onclick="estVerFechas()">Ver fechas</button>
                     <button class="btn btn-secondary" onclick="estAtajo('mes')">Mes actual</button>
                     <button class="btn btn-secondary" onclick="estAtajo('anio')">Año actual</button>
-                    <button class="btn btn-secondary" onclick="document.getElementById('estDesde').value='';document.getElementById('estHasta').value='';cargarEstadisticas()">Todo el historial</button>
+                    <button class="btn btn-secondary" onclick="estTodo()">Todo el historial</button>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;">
+                    <label style="font-size:12px;color:#555;">Año<br><select id="estAnio"></select></label>
+                    <div style="font-size:12px;color:#555;position:relative;">Meses<br>
+                        <button type="button" class="btn btn-secondary" id="estMesesBtn" onclick="estAbrirMeses()" style="min-width:190px;text-align:left;">Todos los meses ▾</button>
+                        <div id="estMesesPanel" style="display:none;position:absolute;z-index:20;top:100%;left:0;background:#fff;border:1px solid #ddd;border-radius:8px;padding:10px;box-shadow:0 4px 14px rgba(0,0,0,.15);width:230px;">
+                            <div id="estMesesLista" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px;color:#333;"></div>
+                            <div style="margin-top:8px;font-size:12px;"><a href="#" onclick="estMarcarMeses(true);return false;">Todos</a> · <a href="#" onclick="estMarcarMeses(false);return false;">Ninguno</a></div>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="estVerMeses()">Ver meses</button>
                 </div>
                 <div id="estadisticasContenido"></div>
             </div>
@@ -626,7 +637,7 @@
     <script src="../js/admin-materiales.js?v=2026100801"></script>
     <script src="../js/admin-ordenes-io.js?v=2026100202"></script>
     <script src="../js/admin-pedidos-historicos.js?v=2026120501"></script>
-    <script src="../js/admin-estadisticas.js?v=2026120501"></script>
+    <script src="../js/admin-estadisticas.js?v=2026120601"></script>
     <script src="../js/admin-excel-extra.js?v=2026100905"></script>
     <script src="../js/admin-cliente-buscador.js?v=2026100901"></script>
 
