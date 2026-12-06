@@ -172,6 +172,7 @@ async function histSimular() {
 }
 
 function histMostrarResumen(r) {
+  histNoReconocidos = r.lineas_no_reconocidas || [];
   const anios = Object.entries(r.por_anio).sort().map(([a, n]) => `<strong>${n}</strong> en ${a}`).join(' · ');
   const top = (r.top_productos || []).slice(0, 5).map(p => `<li>${cajaEscape(p.producto)}: <strong>${p.unidades}</strong> u.</li>`).join('');
   const muestra = (r.muestra || []).map(m => `
@@ -185,6 +186,7 @@ function histMostrarResumen(r) {
       ${(r.ejemplos_clientes_nuevos || []).length ? `<div style="color:#555;margin-top:4px;">Ej.: ${r.ejemplos_clientes_nuevos.map(cajaEscape).join(' · ')}</div>` : ''}</div>`;
   const notas = r.lineas_a_notas > 0 ? `<details open style="background:#fff8e6;border:1px solid #ffe3a3;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;">
       <summary style="cursor:pointer;"><strong>${r.lineas_a_notas}</strong> línea(s) no coinciden con un producto de la web y van a las <strong>notas</strong> (${r.total_no_reconocidos_distintos} texto(s) distinto(s)). <strong>Revisá que no haya errores de tipeo:</strong> un producto mal escrito no suma a las estadísticas.</summary>
+      <button class="btn btn-secondary" style="margin-top:8px;" onclick="histExportarNoReconocidos()">📥 Descargar en Excel (con la fila de tu archivo)</button>
       <div style="max-height:200px;overflow:auto;margin-top:8px;">${(r.no_reconocidos || []).map(x => `<div style="padding:3px 0;border-top:1px solid #f0e2bd;"><strong>${x.veces}×</strong> ${cajaEscape(x.texto)} <span style="color:#777;">— ${cajaEscape(x.motivo)}</span>${x.sugerencia ? ` <span style="color:#a05a00;">¿Será "${cajaEscape(x.sugerencia)}"?</span>` : ''}</div>`).join('')}</div></details>` : '';
   const avisosHtml = r.total_avisos > 0 ? `<details style="background:#f5f5f5;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12px;">
       <summary style="cursor:pointer;"><strong>${r.total_avisos}</strong> aviso(s) para revisar (no frenan la carga)</summary>
@@ -215,6 +217,15 @@ function histMostrarResumen(r) {
       <button class="btn btn-secondary" style="flex:1;" onclick="histCancelar()">Cancelar</button>
       <button id="btnConfirmarHist" class="btn btn-primary" style="flex:1;" onclick="histEjecutar(${dup > 0})">${dup > 0 ? 'Importar igual' : 'Confirmar importación'}</button>
     </div>`);
+}
+
+let histNoReconocidos = [];
+function histExportarNoReconocidos() {
+  const filas = histNoReconocidos.map(x => ({ 'Fila de tu Excel': x.fila, 'Código cliente': x.codigo, 'Nombre': x.nombre, 'Fecha': x.fecha, 'Texto que no se reconoció': x.texto, 'Motivo': x.motivo, '¿Será?': x.sugerencia || '' }));
+  const ws = XLSX.utils.json_to_sheet(filas);
+  ws['!cols'] = [{ wch: 14 }, { wch: 14 }, { wch: 26 }, { wch: 12 }, { wch: 60 }, { wch: 40 }, { wch: 40 }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'No reconocidos');
+  XLSX.writeFile(wb, `pedidos_no_reconocidos_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 function histCancelar() { histPendiente = null; cerrarModalImportacionCaja(); }
