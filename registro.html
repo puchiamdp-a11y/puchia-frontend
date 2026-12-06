@@ -261,6 +261,34 @@
 
         .back-home:hover { color: white; }
 
+        .info-box {
+            background: #f8eef6;
+            border: 1px solid #e3c4dd;
+            color: #5b1650;
+            border-radius: 8px;
+            padding: 12px 14px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            line-height: 1.5;
+        }
+
+        .info-box a { color: #7f1f6e; font-weight: 600; }
+
+        .link-btn {
+            background: none;
+            border: none;
+            color: #7f1f6e;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0;
+            margin-top: 4px;
+            text-decoration: underline;
+        }
+
+        input[readonly] { background: #f0f0f0; color: #666; }
+
         @media (max-width: 480px) {
             .form-row { grid-template-columns: 1fr; gap: 0; }
             .card { padding: 28px 22px; }
@@ -279,7 +307,33 @@
         <div class="alert alert-error" id="alertError"></div>
         <div class="alert alert-success" id="alertSuccess"></div>
 
-        <form id="registroForm" novalidate>
+        <!-- Paso 1: el teléfono va primero para reconocer clientes que ya compraron -->
+        <div id="pasoTelefono">
+            <div class="info-box">
+                <strong>¿No es tu primera compra en Puchia?</strong><br>
+                Ingresá tu WhatsApp y vemos si ya tenés una cuenta activa con nosotros.
+            </div>
+            <div class="form-group">
+                <label for="telefonoInicial">WhatsApp</label>
+                <input
+                    type="tel"
+                    id="telefonoInicial"
+                    inputmode="numeric"
+                    maxlength="10"
+                    placeholder="Ej: 2235847353 (sin 0 y sin 15)"
+                    autocomplete="tel"
+                >
+                <div class="field-error" id="telefonoInicialError"></div>
+            </div>
+            <button type="button" class="btn-submit" id="btnContinuar">Continuar</button>
+        </div>
+
+        <form id="registroForm" novalidate style="display:none">
+
+            <div class="info-box" id="infoFicha" style="display:none">
+                <strong>¡Te encontramos!</strong> Ya compraste antes en Puchia.
+                Completá tus datos y creá tu contraseña para activar tu cuenta y ver tus pedidos anteriores.
+            </div>
 
             <div class="form-group">
                 <label for="nombre">Nombre completo</label>
@@ -318,7 +372,9 @@
                     placeholder="Ej: 2235847353 (sin 0 y sin 15)"
                     autocomplete="tel"
                     required
+                    readonly
                 >
+                <button type="button" class="link-btn" id="btnCambiarTel">Cambiar número</button>
                 <div class="field-error" id="whatsappError"></div>
             </div>
 
@@ -438,6 +494,56 @@
             ['nombre','email','whatsapp','password','confirmPassword'].forEach(f => setFieldError(f, ''));
         }
 
+        // ---- Paso 1: buscar el teléfono ----
+        async function continuarConTelefono() {
+            const tel = document.getElementById('telefonoInicial').value.trim();
+            setFieldError('telefonoInicial', '');
+            document.getElementById('alertError').classList.remove('show');
+
+            if (!/^\d{10}$/.test(tel)) {
+                setFieldError('telefonoInicial', 'Cargalo con código de área, sin 0 y sin 15: 10 dígitos, sin espacios ni guiones (ej: 2235847353)');
+                return;
+            }
+
+            const btn = document.getElementById('btnContinuar');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span>Buscando...';
+
+            try {
+                const check = await apiClienteCheckWhatsapp(tel);
+
+                if (check.estado === 'tiene_cuenta' || check.existe === true) {
+                    showAlert('error',
+                        '<strong>¡Ya tenés una cuenta con este WhatsApp!</strong><br>' +
+                        '<a href="login.html" style="color:#7f1f6e;font-weight:600;text-decoration:underline;">Iniciá sesión</a> · ' +
+                        '<a href="recuperacion.html" style="color:#7f1f6e;font-weight:600;text-decoration:underline;">¿Olvidaste la contraseña?</a>'
+                    );
+                    return;
+                }
+
+                document.getElementById('whatsapp').value = tel;
+                document.getElementById('infoFicha').style.display =
+                    check.estado === 'ficha_encontrada' ? 'block' : 'none';
+                document.getElementById('pasoTelefono').style.display = 'none';
+                document.getElementById('registroForm').style.display = 'block';
+            } catch (err) {
+                showAlert('error', err.message || 'No se pudo verificar el WhatsApp. Intentá de nuevo.');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Continuar';
+            }
+        }
+
+        document.getElementById('btnContinuar').addEventListener('click', continuarConTelefono);
+        document.getElementById('telefonoInicial').addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); continuarConTelefono(); }
+        });
+        document.getElementById('btnCambiarTel').addEventListener('click', () => {
+            clearErrors();
+            document.getElementById('registroForm').style.display = 'none';
+            document.getElementById('pasoTelefono').style.display = 'block';
+        });
+
         document.getElementById('registroForm').addEventListener('submit', async function(e) {
             e.preventDefault();
             clearErrors();
@@ -523,7 +629,10 @@
                 saveClienteToken(data.data.token);
                 saveClienteUser(data.data);
 
-                showAlert('success', '¡Cuenta creada! Redirigiendo a tu perfil...');
+                const vinc = data.data.cliente_vinculado;
+                showAlert('success', vinc && vinc.pedidos_asociados > 0
+                    ? '¡Cuenta creada! Encontramos ' + vinc.pedidos_asociados + ' pedido(s) tuyos anteriores. Redirigiendo...'
+                    : '¡Cuenta creada! Redirigiendo a tu perfil...');
                 setTimeout(() => { window.location.href = 'perfil.html'; }, 900);
 
             } catch (err) {

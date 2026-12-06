@@ -94,7 +94,7 @@ async function apiClienteCheckWhatsapp(whatsapp) {
             body: JSON.stringify({ whatsapp })
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Error al verificar WhatsApp');
+        if (!response.ok) throw new Error(data.error || data.message || 'Error al verificar WhatsApp');
         return data; // { success: true, existe: true/false }
     } catch (error) {
         // Si hay error de red/parsing, relanzar
