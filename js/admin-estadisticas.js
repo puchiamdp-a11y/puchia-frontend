@@ -65,7 +65,7 @@ function estRender(d) {
   const filasCli = d.top_clientes.map((c, i) => `<tr><td>${i + 1}</td><td>${cajaEscape(c.codigo)}</td><td>${cajaEscape(c.nombre)}</td><td style="text-align:right;">${c.pedidos}</td><td style="text-align:right;"><strong>${formatearMonto(c.gasto_total)}</strong></td><td style="text-align:right;">${formatearMonto(c.ticket_promedio)}</td><td>${cajaEscape(String(c.primer_pedido).slice(0, 10))}</td><td>${cajaEscape(String(c.ultimo_pedido).slice(0, 10))}</td></tr>`).join('');
 
   cont.innerHTML = `
-    <div class="caja-resumen-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:8px;">
+    <div class="caja-resumen-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:8px;">
       ${estTarjeta('Pedidos entregados', estNum(r.pedidos), '#1565c0')}
       ${estTarjeta('Facturación', formatearMonto(r.facturacion), '#4caf50')}
       ${estTarjeta('Ticket promedio', formatearMonto(r.ticket_promedio), '#7f1f6e')}
