@@ -1044,3 +1044,29 @@
         font-size: 11px;
     }
 }
+
+/* ─────────────────────────────────────────────────────────────────
+   GRILLAS DEL INICIO (categorías y productos destacados)
+   Selectores con contexto de sección: ganan a las reglas genéricas
+   de cliente.css, que se carga después y antes pisaba estas columnas.
+   Escritorio: 4 por fila · Tablet (≤1024px) y celular (≤480px): 2 por fila.
+   ───────────────────────────────────────────────────────────────── */
+.categories-section .categories-grid,
+.featured-products .products-grid {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+@media (max-width: 1024px) {
+    .categories-section .categories-grid,
+    .featured-products .products-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 480px) {
+    .categories-section .categories-grid,
+    .featured-products .products-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+    }
+}
