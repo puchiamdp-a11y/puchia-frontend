@@ -887,20 +887,20 @@ nav a.nav-insumos:hover { background: var(--purple); color: #fff; }
    (misma estructura que las portadas de Insumos, que son cuadradas redondeadas).
    Selectores con "body" para ganar a las reglas de home.css y cliente.css.
    ═════════════════════════════════════════════════════════════════ */
-body .categories-section .categories-grid {
-    display: flex; flex-wrap: wrap; justify-content: center;
-    gap: 30px 36px; max-width: 1100px; margin: 0 auto;
+body .categories-grid {
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start;
+    gap: 26px 20px; max-width: 980px; margin: 36px auto; padding: 0 16px; box-sizing: border-box;
 }
 body .categories-grid .category-card {
     display: grid; grid-template-rows: auto auto; justify-items: center; align-content: start;
-    width: 170px; min-height: 0; padding: 0; border-radius: 0;
+    width: 200px; min-height: 0; padding: 0; border-radius: 0;
     background: none; box-shadow: none; overflow: visible;
     color: #3a0d34; text-align: center; box-sizing: border-box;
     flex: 0 0 auto; transition: transform .25s;
 }
 body .categories-grid .category-card::after { display: none; }
 body .categories-grid .category-card::before {
-    content: ''; grid-area: 1 / 1; width: 150px; height: 150px; border-radius: 50%;
+    content: ''; grid-area: 1 / 1; width: 170px; height: 170px; border-radius: 50%;
     background: linear-gradient(145deg, var(--purple-light), var(--purple));
     border: 4px solid #fff; outline: 3px solid #ecd6e8;
     box-shadow: 0 8px 22px rgba(127,31,110,.22);
@@ -912,7 +912,7 @@ body .categories-grid .category-card:hover::before {
 }
 body .categories-grid .category-card .category-card-icon,
 body .categories-grid .category-card .category-icon {
-    grid-area: 1 / 1; align-self: center; font-size: 54px; line-height: 1; margin: 0; z-index: 1;
+    grid-area: 1 / 1; align-self: center; font-size: 60px; line-height: 1; margin: 0; z-index: 1;
 }
 body .categories-grid .category-card .category-card-name,
 body .categories-grid .category-card h3 {
@@ -924,10 +924,17 @@ body .categories-grid .category-card h3 {
 body .categories-grid .category-card:hover .category-card-name { color: var(--purple); }
 body .categories-grid .category-card p { display: none; }
 @media (max-width: 480px) {
-    body .categories-section .categories-grid { gap: 22px 10px; justify-content: center; }
-    body .categories-section .categories-grid > .category-card,
+    body .categories-grid { gap: 22px 10px; padding: 0 12px; margin: 24px auto; }
+    body .categories-grid > .category-card,
     body .categories-grid .category-card { width: calc(33.333% - 8px); flex: 0 0 calc(33.333% - 8px); grid-template-columns: 100%; min-width: 0; }
     body .categories-grid .category-card::before { width: 100%; height: auto; aspect-ratio: 1; }
     body .categories-grid .category-card .category-card-icon { font-size: 38px; }
     body .categories-grid .category-card .category-card-name { font-size: 12.5px; }
+}
+
+/* Ícono de hamburguesa dibujado en CSS: queda centrado con el resto del header */
+.hamburger-btn { font-size: 0 !important; line-height: 0; color: #2c3e50; }
+.hamburger-btn::before {
+    content: ''; display: block; width: 22px; height: 2.5px; border-radius: 2px;
+    background: currentColor; box-shadow: 0 -7px 0 currentColor, 0 7px 0 currentColor;
 }
