@@ -5371,6 +5371,20 @@ function editarCategoria(id, nombre, emoji, descripcion, enMenu, esInsumos) {
 
 // ======================== EMOJI PICKER ========================
 const emojisDisponibles = [
+  // Fiestas, cotillón e insumos
+  // Vasos y bebidas
+  '🥤', '🧃', '🥛', '🧋', '☕', '🍵', '🍹', '🍸', '🥂', '🍷', '🍾', '🍺', '🥃', '🍼',
+  // Globos, cotillón y fiesta
+  '🎈', '🎉', '🎊', '🥳', '🎂', '🧁', '🍰', '🎀', '🎁', '🪅', '🎏', '🎐', '🎆', '🎇', '🎠', '🎡', '🎪', '🎭', '🎩', '🪄', '🧸', '🪆', '🪁', '🎟️', '🎫', '🏅', '🥇', '👑',
+  // Golosinas
+  '🍬', '🍭', '🍫', '🍩', '🍪', '🍿', '🍦', '🍧', '🍡',
+  // Hojas, papelería e impresión
+  '📄', '📃', '📑', '📋', '🗒️', '🗞️', '📰', '🖨️', '📠', '✂️', '📎', '🖇️', '📌', '📍', '📏', '📐', '✏️', '🖊️', '🖋️', '🖍️', '🖌️', '🎨', '🗂️', '📇', '🏷️',
+  // Llaveros, accesorios y packaging
+  '🔑', '🗝️', '🪪', '🔖', '📿', '🧿', '💍', '📦', '🛍️', '🧺', '📫', '📮', '🧵', '🧶', '🪡', '🧷',
+  // Negocio
+  '🏪', '🛒', '💼', '📊', '🚚', '🏭', '🧾',
+
   // SECCIÓN 1: Papelería, Regalos, Cumpleaños, Decoración, Corazones, Flores
   // Papelería
   '📝', '✏️', '📄', '📃', '📋', '📁', '📂', '📓', '📔', '📒', '📕', '📗', '📘', '📙',

@@ -1389,8 +1389,8 @@
   /* Header responsive - REMOVED: nav should be shown below logo */
   header {
     padding: 8px 12px !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
+    flex-direction: row !important;
+    align-items: center !important;
     gap: 0 !important;
   }
 
