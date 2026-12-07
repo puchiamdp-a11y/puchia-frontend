@@ -157,9 +157,14 @@ async function renderCajaInterface() {
     <div class="caja-resumen-wrap">
       <div>
         <div class="caja-resumen-sub" id="cajaSubtituloMes">Mes actual</div>
-        <div class="caja-resumen-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
-          <div class="stat-card">
-            <div class="stat-label">Ingresos</div>
+        <div class="caja-resumen-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+          <div class="stat-card" title="Lo vendido en el mes: suma de los pedidos hechos en esas fechas (por fecha del pedido, sin anulados). No incluye saldos cobrados de pedidos de otros meses.">
+            <div class="stat-label">Ventas del mes</div>
+            <div class="stat-value" style="color: #7f1f6e;" id="cajaVentas">$0.00</div>
+            <div style="font-size: 11px; color: #888; margin-top: 2px;" id="cajaVentasPedidos"></div>
+          </div>
+          <div class="stat-card" title="Plata que entró en el mes, de cualquier pedido (incluye saldos de pedidos de otros meses)">
+            <div class="stat-label">Ingresos (cobrado)</div>
             <div class="stat-value" style="color: #4caf50;" id="cajaIngresos">$0.00</div>
           </div>
           <div class="stat-card">
@@ -559,6 +564,10 @@ async function updateCajaResumen() {
     const egresosEl = document.getElementById('cajaEgresos');
     const saldoEl = document.getElementById('cajaSaldoNeto');
 
+    const ventasEl = document.getElementById('cajaVentas');
+    if (ventasEl) ventasEl.textContent = formatearMonto(delMes.ventas ?? 0);
+    const ventasPedidosEl = document.getElementById('cajaVentasPedidos');
+    if (ventasPedidosEl) ventasPedidosEl.textContent = delMes.pedidos != null ? `${delMes.pedidos} ${delMes.pedidos === 1 ? 'pedido' : 'pedidos'} del mes` : '';
     if (ingresosEl) ingresosEl.textContent = formatearMonto(delMes.ingresos);
     if (egresosEl) egresosEl.textContent = formatearMonto(delMes.egresos);
     if (saldoEl) {
