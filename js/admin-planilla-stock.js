@@ -74,10 +74,11 @@ function planillaHTML(secciones, { responsable }) {
   const total = secciones.reduce((n, s) => n + s.grupos.reduce((m, g) => m + g.filas.length, 0), 0);
   const cuerpo = secciones.map(s => {
     const filasN = s.grupos.reduce((m, g) => m + g.filas.length, 0);
+    let n = 0;
     const grupos = s.grupos.map(g => `
       <tbody>
         <tr class="grupo"><td colspan="5">${escPl(g.titulo)} <span>(${g.filas.length})</span></td></tr>
-        ${g.filas.map(f => `<tr class="fila">
+        ${g.filas.map(f => `<tr class="fila${n++ % 2 ? ' alt' : ''}">
           <td class="chk"><span></span></td>
           <td>${escPl(f.item)}</td>
           <td>${escPl(f.detalle)}</td>
@@ -99,31 +100,36 @@ function planillaHTML(secciones, { responsable }) {
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Planilla de control de stock - ${fecha}</title>
 <style>
   @page { size: A4; margin: 12mm 10mm; }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 11px; margin: 0; }
-  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #7f1f6e; padding-bottom: 8px; margin-bottom: 10px; }
+  header { width: 168mm; display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #7f1f6e; padding-bottom: 8px; margin-bottom: 10px; }
   header h1 { margin: 0; font-size: 18px; color: #7f1f6e; }
   header .meta { text-align: right; font-size: 11px; line-height: 1.6; }
   header .meta b { display: inline-block; min-width: 150px; border-bottom: 1px solid #333; height: 14px; vertical-align: bottom; }
-  .ayuda { background: #f6edf4; border-left: 3px solid #7f1f6e; padding: 6px 10px; margin-bottom: 12px; font-size: 10.5px; }
+  .ayuda { width: 168mm; background: #f6edf4; border-left: 3px solid #7f1f6e; padding: 6px 10px; margin-bottom: 12px; font-size: 10.5px; }
   section { margin-bottom: 16px; }
   h2 { font-size: 14px; margin: 14px 0 6px; padding: 3px 8px; background: #7f1f6e; color: #fff; break-after: avoid; }
   h2 small { font-weight: normal; font-size: 10px; opacity: .85; margin-left: 6px; }
   .nota { font-size: 10px; color: #555; margin: 0 0 6px; }
-  table { width: 100%; border-collapse: collapse; }
+  section { width: 168mm; }
+  table { width: 168mm; table-layout: fixed; border-collapse: collapse; }
+  th:nth-child(2) { width: 62mm; } th:nth-child(3) { width: 44mm; }
+  td { overflow-wrap: anywhere; }
+  tr.fila.alt td { background: #f0e4ee; }
+  .extra { break-inside: avoid; }
   thead { display: table-header-group; }
   th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .3px; border-bottom: 1.5px solid #333; padding: 4px 6px; }
   td { padding: 0 6px; height: 24px; border-bottom: 1px solid #ccc; }
-  tr.grupo td { background: #efe3ec; font-weight: bold; font-size: 11px; height: 20px; border-bottom: 1px solid #b9a1b4; break-after: avoid; }
+  tr.grupo td { background: #d9c0d4; font-weight: bold; font-size: 11px; height: 20px; border-bottom: 1px solid #b9a1b4; break-after: avoid; }
   tr.grupo span { font-weight: normal; color: #666; }
   tr.fila { break-inside: avoid; }
-  .chk { width: 22px; padding: 0 2px 0 4px; }
+  .chk { width: 7mm; padding: 0 2px 0 4px; }
   .chk span { display: inline-block; width: 11px; height: 11px; border: 1.2px solid #333; vertical-align: middle; }
-  .num { width: 84px; text-align: center; font-weight: bold; font-size: 12px; }
-  .contado, .contado-h { width: 110px; border-left: 1px solid #333; border-right: 1px solid #333; text-align: center; }
+  .num { width: 22mm; text-align: center; font-weight: bold; font-size: 12px; }
+  .contado, .contado-h { width: 33mm; border-left: 1px solid #333; border-right: 1px solid #333; text-align: center; }
   th.contado-h { border-bottom: 1.5px solid #333; }
-  .firma { margin-top: 18px; font-size: 11px; }
-  footer { margin-top: 10px; font-size: 9.5px; color: #777; text-align: center; }
+  .firma { width: 168mm; overflow: hidden; white-space: nowrap; margin-top: 18px; font-size: 11px; }
+  footer { width: 168mm; margin-top: 10px; font-size: 9.5px; color: #777; text-align: center; }
   @media screen { body { max-width: 820px; margin: 16px auto; padding: 0 12px; } }
 </style></head><body>
 <header>
@@ -132,6 +138,13 @@ function planillaHTML(secciones, { responsable }) {
 </header>
 <div class="ayuda"><b>Cómo usarla:</b> contá lo que hay en el lugar y anotá el número en la columna <b>Contado</b>. Tildá el casillero cuando termines cada fila. La columna <b>En sistema</b> es lo que figura hoy en el panel (${fecha}). Si no coinciden, corregí la cantidad en el panel después de revisar.</div>
 ${cuerpo}
+<section class="extra">
+  <h2>Ítems nuevos o que faltan en la lista</h2>
+  <table>
+    <thead><tr><th class="chk"></th><th>Ítem</th><th>Variante / detalle</th><th class="num">En sistema</th><th class="contado-h">Contado</th></tr></thead>
+    <tbody>${'<tr class="fila"><td class="chk"><span></span></td><td></td><td></td><td class="num"></td><td class="contado"></td></tr>'.repeat(8)}</tbody>
+  </table>
+</section>
 <div class="firma">Observaciones: ______________________________________________________________________________________________</div>
 <footer>Planilla generada desde el panel de Puchia el ${fecha}. Las cantidades "En sistema" son las del momento de imprimir.</footer>
 </body></html>`;
