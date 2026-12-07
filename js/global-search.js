@@ -68,6 +68,8 @@ async function performSearch(query, dropdownElement) {
 
         const productsData = await productsResponse.json();
         const categoriesData = await categoriesResponse.json();
+        if (productsData.data) productsData.data = productsData.data.filter(p => !window.esProductoInsumos(p));
+        if (categoriesData.data) categoriesData.data = categoriesData.data.filter(c => !window.esCategoriaInsumos(c.nombre));
 
         currentSearchResults = [];
         let html = '';

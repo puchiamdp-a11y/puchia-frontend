@@ -8,6 +8,10 @@ window.ICONO_CARRITO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="no
 // API Base URL - Constante Global
 window.API_BASE_URL = 'https://puchia-backend-production.up.railway.app/api/v1';
 
+// Las categorías "Insumos - X" pertenecen a la zona de insumos (insumos.html) y no se muestran en la tienda Puchia
+window.esCategoriaInsumos = nombre => /^insumos\s*[-–:·]/i.test(String(nombre || ''));
+window.esProductoInsumos = p => !!(p && (p.categorias || []).some(c => window.esCategoriaInsumos(c.nombre)));
+
 function getSettings() {
     const defaults = {
         logo: 'P',

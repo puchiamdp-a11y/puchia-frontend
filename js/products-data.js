@@ -1,5 +1,7 @@
 /* PRODUCTS-DATA.JS - API-only Product Data */
 
+// Productos de la zona de insumos (categoría "Insumos - X"): se muestran solo en insumos.html
+let insumosProducts = [];
 let allProducts = [];
 let promoProducts = [];
 let productsLoadError = false;
@@ -88,9 +90,12 @@ async function _loadProductsFromAPI() {
         };
       }).filter(p => p.habilitado);
 
+      insumosProducts = products.filter(p => window.esProductoInsumos && window.esProductoInsumos(p));
+
       // Filtrar por categoría "PROMOS" en lugar de IDs hardcodeados
-      promoProducts = products.filter(p => p.categorias && p.categorias.some(cat => cat.nombre === 'PROMOS'));
-      allProducts = products.filter(p => !p.categorias || !p.categorias.some(cat => cat.nombre === 'PROMOS'));
+      const products_ = products.filter(p => !(window.esProductoInsumos && window.esProductoInsumos(p)));
+      promoProducts = products_.filter(p => p.categorias && p.categorias.some(cat => cat.nombre === 'PROMOS'));
+      allProducts = products_.filter(p => !p.categorias || !p.categorias.some(cat => cat.nombre === 'PROMOS'));
     } else {
       allProducts = [];
       promoProducts = [];

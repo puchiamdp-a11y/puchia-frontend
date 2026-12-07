@@ -89,7 +89,7 @@ async function loadHomeSectionsCategories() {
     const response = await fetch(`${HOME_SECTIONS_API}/categorias?t=${Date.now()}`, { cache: 'no-store' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const result = await response.json();
-    homeSectionsCategories = result.data || [];
+    homeSectionsCategories = (result.data || []).filter(c => !(window.esCategoriaInsumos && window.esCategoriaInsumos(c.nombre)));
   } catch (error) {
     // Si falla, se conservan las últimas categorías conocidas en vez de vaciar la sección.
     console.warn('[CMS] No se pudieron cargar las categorías:', error.message);
