@@ -92,6 +92,32 @@
             word-break: break-word;
         }
 
+        .verify-banner {
+            background: #fff8e6;
+            border: 1px solid #f5d98b;
+            border-radius: 12px;
+            padding: 16px 18px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            color: #6b4e00;
+        }
+        .verify-banner strong { display: block; margin-bottom: 4px; font-size: 15px; }
+        .verify-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+        .verify-row input {
+            flex: 1; min-width: 130px; padding: 10px 12px; border: 1.5px solid #e0c874;
+            border-radius: 8px; font-size: 16px; letter-spacing: 4px; text-align: center; font-family: inherit;
+        }
+        .verify-row button {
+            padding: 10px 18px; border: none; border-radius: 8px; background: #7f1f6e;
+            color: #fff; font-weight: 600; cursor: pointer; font-family: inherit;
+        }
+        .verify-row button:disabled { opacity: .6; cursor: not-allowed; }
+        .verify-link { background: none; border: none; color: #7f1f6e; text-decoration: underline;
+            cursor: pointer; font-size: 13px; padding: 0; margin-top: 10px; font-family: inherit; }
+        .verify-msg { margin-top: 8px; font-size: 13px; }
+        .verify-msg.err { color: #c0392b; }
+        .verify-msg.ok { color: #1e8449; }
+
         .badge-cliente {
             display: inline-block;
             background: #eafaf1;
@@ -421,6 +447,18 @@
         <!-- Panel principal -->
         <main class="main-panel">
 
+            <!-- Verificación de email (solo si todavía no lo confirmó) -->
+            <div class="verify-banner" id="verifyBanner" style="display:none">
+                <strong>📧 Confirmá tu email</strong>
+                Para confirmar que <b id="verifyEmail">tu email</b> es tuyo, ingresá el código de 6 dígitos que te enviamos. Si todavía no te llegó, tocá «Enviar código».
+                <div class="verify-row">
+                    <input type="text" id="verifyCodigo" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
+                    <button type="button" id="btnVerificar">Confirmar</button>
+                </div>
+                <button type="button" class="verify-link" id="btnReenviar">Enviar código</button>
+                <div class="verify-msg" id="verifyMsg"></div>
+            </div>
+
             <!-- Resumen rápido -->
             <div class="panel-card">
                 <div class="panel-card-header">
@@ -513,7 +551,54 @@
             return name.trim().split(' ').slice(0, 2).map(w => w[0].toUpperCase()).join('');
         }
 
+        function setVerifyMsg(texto, tipo) {
+            const el = document.getElementById('verifyMsg');
+            el.textContent = texto || '';
+            el.className = 'verify-msg' + (tipo ? ' ' + tipo : '');
+        }
+
+        function renderVerifyBanner(user) {
+            const banner = document.getElementById('verifyBanner');
+            // Solo se muestra si el servidor dijo explícitamente que no está verificado
+            if (user.email_verificado === false) {
+                document.getElementById('verifyEmail').textContent = user.email || 'tu email';
+                banner.style.display = 'block';
+            } else {
+                banner.style.display = 'none';
+            }
+        }
+
+        document.getElementById('btnVerificar').addEventListener('click', async () => {
+            const codigo = document.getElementById('verifyCodigo').value.trim();
+            if (!/^\d{6}$/.test(codigo)) { setVerifyMsg('Ingresá los 6 dígitos del código', 'err'); return; }
+            const btn = document.getElementById('btnVerificar');
+            btn.disabled = true; setVerifyMsg('Verificando...');
+            try {
+                await apiClientePostAuth('/clientes/verificar-email/confirmar', { codigo });
+                const u = getClienteUser() || {};
+                u.email_verificado = true;
+                saveClienteUser(u);
+                document.getElementById('verifyBanner').style.display = 'none';
+            } catch (err) {
+                if (err.status === 401 && /token/i.test(err.message)) { clearClienteSession(); window.location.href = 'login.html'; return; }
+                setVerifyMsg(err.message || 'No se pudo verificar. Intentá de nuevo.', 'err');
+            } finally { btn.disabled = false; }
+        });
+
+        document.getElementById('btnReenviar').addEventListener('click', async () => {
+            const btn = document.getElementById('btnReenviar');
+            btn.disabled = true; setVerifyMsg('Enviando...');
+            try {
+                const data = await apiClientePostAuth('/clientes/verificar-email/enviar');
+                if (data.email_verificado) { document.getElementById('verifyBanner').style.display = 'none'; return; }
+                setVerifyMsg(data.message || 'Código enviado', 'ok');
+            } catch (err) {
+                setVerifyMsg(err.message || 'No se pudo enviar el código.', 'err');
+            } finally { btn.disabled = false; }
+        });
+
         function renderUserCard(user) {
+            renderVerifyBanner(user);
             document.getElementById('userAvatar').textContent = getInitials(user.nombre);
             document.getElementById('userName').textContent   = user.nombre || '—';
             document.getElementById('userEmail').textContent  = user.email  || '—';

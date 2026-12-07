@@ -77,6 +77,25 @@ function getMensajeError(status, mensaje) {
     return mensajesPorStatus[status] || (mensaje ? `❌ ${mensaje}` : '❌ Algo salió mal, intenta de nuevo');
 }
 
+async function apiClientePostAuth(endpoint, body) {
+    const response = await fetch(`${CLIENTE_API_BASE}${endpoint}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${getClienteToken()}`
+        },
+        body: JSON.stringify(body || {})
+    });
+    let data = {};
+    try { data = await response.json(); } catch {}
+    if (!response.ok) {
+        const err = new Error(data.message || data.error || `Error ${response.status}`);
+        err.status = response.status;
+        throw err;
+    }
+    return data;
+}
+
 async function apiClientePost(endpoint, body) {
     const response = await fetch(`${CLIENTE_API_BASE}${endpoint}`, {
         method: 'POST',

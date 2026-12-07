@@ -630,9 +630,12 @@
                 saveClienteUser(data.data);
 
                 const vinc = data.data.cliente_vinculado;
+                const aviso = data.data.codigo_enviado
+                    ? ' Te enviamos un código para confirmar tu email.'
+                    : ' Podés confirmar tu email desde tu perfil.';
                 showAlert('success', vinc && vinc.pedidos_asociados > 0
-                    ? '¡Cuenta creada! Encontramos ' + vinc.pedidos_asociados + ' pedido(s) tuyos anteriores. Redirigiendo...'
-                    : '¡Cuenta creada! Redirigiendo a tu perfil...');
+                    ? '¡Cuenta creada! Encontramos ' + vinc.pedidos_asociados + ' pedido(s) tuyos anteriores.' + aviso + ' Redirigiendo...'
+                    : '¡Cuenta creada!' + aviso + ' Redirigiendo a tu perfil...');
                 setTimeout(() => { window.location.href = 'perfil.html'; }, 900);
 
             } catch (err) {
