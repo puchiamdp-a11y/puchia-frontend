@@ -396,7 +396,8 @@ function renderHomeHowItWorks(config) {
 }
 
 function renderHomeCategories(config) {
-  const title = config.title || 'Categorías Destacadas';
+  // Un título viejo tipo "Próximamente categorías" (guardado en el admin) se reemplaza por el nuevo.
+  const title = (config.title && !/pr[oó]ximamente/i.test(config.title)) ? config.title : 'Categorías principales';
   const limit = config.limit || 10;
   const categoriesToShow = (config.show_all === false && config.ids && config.ids.length > 0)
     ? homeSectionsCategories.filter(c => config.ids.includes(c.id)).slice(0, limit)

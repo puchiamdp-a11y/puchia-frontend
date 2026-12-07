@@ -771,7 +771,7 @@ function fillFormWithSectionData(section) {
       break;
 
     case 'categories':
-      document.getElementById('categories-title').value = config.title || 'Categorías';
+      document.getElementById('categories-title').value = (config.title && !/pr[oó]ximamente/i.test(config.title)) ? config.title : 'Categorías principales';
       document.getElementById('categories-show-all').checked = config.show_all !== false;
       document.getElementById('categories-selector').style.display = config.show_all === false ? 'block' : 'none';
       document.getElementById('categories-limit').value = config.limit || 10;
