@@ -7,7 +7,8 @@
      emoji  : se muestra mientras no haya imagen
    El orden de esta lista es el orden en pantalla (las no listadas van al final). */
 window.INSUMOS_PORTADAS = [
-  { nombre: 'Descartables',      imagen: '', forma: 'circulo',    emoji: '🥤' },
-  { nombre: 'Hojas de impresora', imagen: '', forma: 'redondeada', emoji: '📄' },
-  { nombre: 'Tintas',            imagen: '', forma: 'hexagono',   emoji: '🖨️' },
+  { nombre: 'Vasos y descartables', imagen: '', forma: 'circulo',    emoji: '🥤' },
+  { nombre: 'Resmas de hojas', imagen: '', forma: 'redondeada', emoji: '📄' },
+  { nombre: 'Llaveros', imagen: '', forma: 'hexagono', emoji: '🔑' },
+  { nombre: 'Globos',            imagen: '', forma: 'rombo',      emoji: '🎈' },
 ];
