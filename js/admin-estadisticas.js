@@ -20,6 +20,11 @@ let estOrdCli = { col: 'gasto', dir: 'desc' };
 let estOrdMes = { col: 'mes', dir: 'asc' };
 let estDatos = null;
 let estTimerFechas = null;
+// Qué pedidos se cuentan: 'activos' = todos menos los anulados (ventas del período), 'entregados' = solo los ya retirados
+let estEstados = 'activos';
+const EST_ESTADOS_ACTIVOS = 'pendiente,señado,preparandose,listo_retirar,entregado';
+const estTextoEstados = () => estEstados === 'entregados' ? 'solo pedidos entregados' : 'todos los pedidos, sin anulados';
+function estCambiarEstados(valor) { estEstados = valor === 'entregados' ? 'entregados' : 'activos'; cargarEstadisticas(); }
 
 function estToken() { return localStorage.getItem('puchia_admin_token'); }
 
@@ -107,7 +112,9 @@ function estPintarFiltro() {
   document.getElementById('estGrupoMeses')?.classList.toggle('activo', estFiltro.modo === 'meses');
   document.getElementById('estGrupoFechas')?.classList.toggle('activo', estFiltro.modo === 'fechas' && !estFiltro.atajo);
   const el = document.getElementById('estPeriodo');
-  if (el) el.innerHTML = `Período: <strong>${cajaEscape(estTextoPeriodo())}</strong> · solo pedidos entregados`;
+  if (el) el.innerHTML = `Período: <strong>${cajaEscape(estTextoPeriodo())}</strong> · ${estTextoEstados()}`;
+  const selEst = document.getElementById('estEstados');
+  if (selEst) selEst.value = estEstados;
 }
 function estTextoPeriodo() {
   const f = estFiltro;
@@ -128,6 +135,7 @@ function estQuery(extra) {
   if (estFiltro.desde) qs.set('desde', estFiltro.desde);
   if (estFiltro.hasta) qs.set('hasta', estFiltro.hasta);
   if (estFiltro.meses.length) qs.set('meses', estFiltro.meses.join(','));
+  qs.set('estados', estEstados === 'entregados' ? 'entregado' : EST_ESTADOS_ACTIVOS);
   return qs;
 }
 
@@ -183,7 +191,7 @@ function estRender(d) {
   const cont = document.getElementById('estadisticasContenido');
 
   if (r.pedidos === 0) {
-    cont.innerHTML = '<section class="est-seccion"><p class="est-vacio">No hay pedidos entregados en este período. Probá con otro rango de fechas o de meses.</p></section>';
+    cont.innerHTML = '<section class="est-seccion"><p class="est-vacio">No hay pedidos en este período. Probá con otro rango de fechas o de meses.</p></section>';
     return;
   }
   const mesesOrd = [...d.por_mes].sort((a, b) => {
@@ -198,7 +206,7 @@ function estRender(d) {
   cont.innerHTML = `
     <div class="est-kpis">
       ${estKpi('Facturación', formatearMonto(r.facturacion), true)}
-      ${estKpi('Pedidos entregados', estNum(r.pedidos))}
+      ${estKpi(estEstados === 'entregados' ? 'Pedidos entregados' : 'Pedidos', estNum(r.pedidos))}
       ${estKpi('Ticket promedio', formatearMonto(r.ticket_promedio))}
       ${estKpi('Unidades vendidas', estNum(r.unidades))}
       ${estKpi('Clientes con compras', estNum(r.clientes))}
@@ -235,7 +243,7 @@ function estRender(d) {
     <details class="est-ayuda">
       <summary>Cómo se calculan estos números</summary>
       <ul>
-        <li>Solo cuentan los pedidos <strong>entregados</strong>, por su <strong>fecha de pedido</strong>.</li>
+        <li>Se cuentan ${estEstados === 'entregados' ? 'solo los pedidos <strong>entregados</strong>' : 'todos los pedidos <strong>menos los anulados</strong> (pendientes, señados, en preparación, listos y entregados)'}, por su <strong>fecha de pedido</strong>. Se cambia en el selector "Pedidos".</li>
         <li><strong>Facturación</strong> es lo vendido (suma de los totales de los pedidos), no lo cobrado: eso está en Caja.</li>
         <li><strong>Ticket promedio</strong> = facturación ÷ pedidos.</li>
         <li><strong>Ventas</strong> de un producto = en cuántos pedidos aparece (30 vasos en un pedido es 1 venta, igual que 1 topper). <strong>Unidades</strong> = piezas sueltas, útil para calcular stock.</li>
@@ -259,7 +267,7 @@ async function estProductoPorMes(fila, id, nombre) {
   fila.classList.add('elegida');
   caja.innerHTML = '<div class="est-detalle-prod"><p class="est-nota">Cargando…</p></div>';
   try {
-    const filas = await estPedir(`/admin/estadisticas/productos/${id}/por-mes`);
+    const filas = await estPedir(`/admin/estadisticas/productos/${id}/por-mes?estados=${encodeURIComponent(estEstados === 'entregados' ? 'entregado' : EST_ESTADOS_ACTIVOS)}`);
     caja.innerHTML = `<div class="est-detalle-prod"><div class="est-detalle-cab"><div>${nombre}: unidades por mes <span>· todo el historial, sin el filtro de arriba</span></div><button type="button" class="est-cerrar" onclick="estCerrarProducto()">Cerrar ✕</button></div><div class="est-grafico-caja" style="padding:0;height:200px;"><canvas id="estGrafProd"></canvas></div></div>`;
     if (estGraficoProducto) estGraficoProducto.destroy();
     estGraficoProducto = new Chart(document.getElementById('estGrafProd'), {
