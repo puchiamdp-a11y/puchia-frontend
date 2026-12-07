@@ -82,6 +82,7 @@
                         <li class="submenu-item"><a href="#" data-page="productos">Productos Simples</a></li>
                         <li class="submenu-item"><a href="#" data-page="insumos">Insumos</a></li>
                         <li class="submenu-item"><a href="#" data-page="materiales">Materiales</a></li>
+                        <li class="submenu-item"><a href="#" data-page="planilla-stock">🖨️ Planilla de control</a></li>
                     </ul>
                 </li>
                 <li><a href="#" data-page="categorias">📁 Categorías</a></li>
@@ -288,6 +289,24 @@
                             <tr><td colspan="5" style="text-align: center; color: #999; padding: 20px;">Cargando materiales...</td></tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+
+            <!-- PLANILLA DE CONTROL DE STOCK -->
+            <div id="planilla-stock-page" class="page" style="display: none;">
+                <h1 class="page-title">Planilla de control de stock</h1>
+                <div style="font-size: 13px; color: #777; margin-bottom: 16px; max-width: 760px;">Imprime una planilla con todo lo que hay que contar: cada ítem con su variante (color, tamaño…), la cantidad que figura hoy en el sistema y un casillero vacío para anotar lo que se cuenta a mano. Siempre sale con las cantidades del momento de imprimir.</div>
+                <div style="background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; padding: 20px; max-width: 560px;">
+                    <div style="font-weight: 600; margin-bottom: 10px;">¿Qué incluir?</div>
+                    <label style="display: block; margin-bottom: 8px; cursor: pointer;"><input type="checkbox" id="plMateriales" checked> Materiales <span style="color:#888;font-size:12px;">(resmas, siliconas, cintas, bolsas…)</span></label>
+                    <label style="display: block; margin-bottom: 8px; cursor: pointer;"><input type="checkbox" id="plInsumos" checked> Insumos <span style="color:#888;font-size:12px;">(con cada color / variante)</span></label>
+                    <label style="display: block; margin-bottom: 16px; cursor: pointer;"><input type="checkbox" id="plProductos" checked> Productos con stock propio</label>
+                    <div style="margin-bottom: 16px;">
+                        <label for="plResponsable" style="display: block; font-weight: 600; margin-bottom: 6px;">Quién controla <span style="color:#888;font-weight:normal;font-size:12px;">(opcional, sale impreso)</span></label>
+                        <input type="text" id="plResponsable" placeholder="Ej: Flor" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; font-family: inherit;">
+                    </div>
+                    <button class="btn btn-primary" id="plImprimirBtn" onclick="imprimirPlanillaStock()">🖨️ Imprimir planilla</button>
+                    <span id="plEstado" style="margin-left: 10px; font-size: 13px; color: #888;"></span>
                 </div>
             </div>
 
@@ -673,6 +692,7 @@
     <script src="../js/admin-combos.js?v=2026100801"></script>
     <script src="../js/admin-alertas.js?v=2026100301"></script>
     <script src="../js/admin-materiales.js?v=2026100801"></script>
+    <script src="../js/admin-planilla-stock.js?v=2026120701"></script>
     <script src="../js/admin-ordenes-io.js?v=2026100202"></script>
     <script src="../js/admin-pedidos-historicos.js?v=2026120501"></script>
     <script src="../js/admin-estadisticas.js?v=2026120702"></script>
