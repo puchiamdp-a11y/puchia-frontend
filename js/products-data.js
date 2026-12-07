@@ -1,6 +1,6 @@
 /* PRODUCTS-DATA.JS - API-only Product Data */
 
-// Productos de la zona de insumos (categoría "Insumos - X"): se muestran solo en insumos.html
+// Productos de la zona de insumos (categoría marcada "Zona Insumos" en el admin): se muestran solo en insumos.html
 let insumosProducts = [];
 let allProducts = [];
 let promoProducts = [];

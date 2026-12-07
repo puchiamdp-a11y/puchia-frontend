@@ -1,15 +1,13 @@
 /* INSUMOS.JS - Puchia Insumos.
-   Productos: los de la API con una categoría "Insumos - X" (products-data.js los separa en insumosProducts).
+   Productos: los de la API con categorías marcadas "Zona Insumos" en el admin (products-data.js los separa en insumosProducts).
    Portadas: una por categoría (diseño en insumos-categorias.js). Usa el carrito de Puchia. */
 (function () {
-  const esInsumosCat = n => window.esCategoriaInsumos(n);
-  const limpiar = n => String(n).replace(/^insumos\s*[-–:·]\s*/i, '').trim();
   const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = id => document.getElementById(id);
   const st = { prods: [], cat: '', q: '', orden: 'nombre', soloStock: false, vista: localStorage.getItem('puchia_insumos_vista') === 'list' ? 'list' : 'grid' };
 
-  const cats = p => (p.categorias || []).filter(c => esInsumosCat(c.nombre)).map(c => limpiar(c.nombre));
+  const cats = p => (p.categorias || []).filter(window.esCategoriaInsumos).map(c => c.nombre);
   const consultar = p => p.tiene_opciones || p.es_combo;
   const agotado = p => p.controla_stock && !consultar(p) && !(p.stock_cantidad > 0);
 
