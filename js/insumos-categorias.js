@@ -10,5 +10,4 @@ window.INSUMOS_PORTADAS = [
   { nombre: 'Vasos y descartables', imagen: '', forma: 'circulo',    emoji: '🥤' },
   { nombre: 'Resmas de hojas', imagen: '', forma: 'redondeada', emoji: '📄' },
   { nombre: 'Llaveros', imagen: '', forma: 'hexagono', emoji: '🔑' },
-  { nombre: 'Globos',            imagen: '', forma: 'rombo',      emoji: '🎈' },
 ];
