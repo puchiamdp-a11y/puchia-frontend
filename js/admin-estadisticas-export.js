@@ -136,11 +136,11 @@ function expGraficos(d) {
 }
 
 function expKpis(r) {
-  return [['Facturación', formatearMonto(r.facturacion)], ['Pedidos entregados', estNum(r.pedidos)], ['Ticket promedio', formatearMonto(r.ticket_promedio)],
+  return [['Facturación', formatearMonto(r.facturacion)], [estEstados === 'entregados' ? 'Pedidos entregados' : 'Pedidos', estNum(r.pedidos)], ['Ticket promedio', formatearMonto(r.ticket_promedio)],
           ['Unidades vendidas', estNum(r.unidades)], ['Clientes con compras', estNum(r.clientes)]];
 }
 const EXP_NOTAS = [
-  'Solo cuentan los pedidos entregados, por su fecha de pedido.',
+  `Se cuentan ${estEstados === 'entregados' ? 'solo los pedidos entregados' : 'todos los pedidos menos los anulados'}, por su fecha de pedido.`,
   'Facturación es lo vendido (suma de los totales de los pedidos), no lo cobrado: eso está en Caja.',
   'Ticket promedio = facturación ÷ pedidos.',
   'Ventas de un producto = en cuántos pedidos aparece (30 vasos en un pedido es 1 venta). Unidades = piezas sueltas, útil para calcular stock.',
@@ -171,7 +171,7 @@ function expArmarPdf(x) {
   texto('PERÍODO', M + 6, y + 6, { s: 7, b: true, c: EXP_C.suave });
   texto(estMayus(x.periodo), M + 6, y + 12, { s: 12, b: true, c: EXP_C.marca });
   texto('FILTRO APLICADO', 120, y + 6, { s: 7, b: true, c: EXP_C.suave });
-  texto(`${x.filtro} · solo pedidos entregados`, 120, y + 12, { s: 9.5 });
+  texto(`${x.filtro} · ${estTextoEstados()}`, 120, y + 12, { s: 9.5 });
   texto('ORDEN DE LAS TABLAS', 215, y + 6, { s: 7, b: true, c: EXP_C.suave });
   texto(`Productos: ${EXP_COL_PROD[x.ordProd.col]} (${expDir(x.ordProd)})`, 215, y + 10.2, { s: 7.5 });
   texto(`Clientes: ${EXP_COL_CLI[x.ordCli.col]} (${expDir(x.ordCli)})`, 215, y + 13.8, { s: 7.5 });
@@ -259,7 +259,7 @@ function expArmarPdf(x) {
     doc.setFillColor(...rgb(EXP_C.marca)); doc.rect(0, 23.2, W, 1.6, 'F');
     doc.setFillColor(...rgb(EXP_C.marca2)); doc.rect(W * 0.62, 23.2, W * 0.38, 1.6, 'F');
     doc.setDrawColor(...rgb(EXP_C.borde)); doc.setLineWidth(0.3); doc.line(M, H - 10, W - M, H - 10);
-    texto(`Período: ${x.periodo} · solo pedidos entregados`, M, H - 5.5, { s: 7.5, c: EXP_C.suave });
+    texto(`Período: ${x.periodo} · ${estTextoEstados()}`, M, H - 5.5, { s: 7.5, c: EXP_C.suave });
     texto(`Página ${p} de ${n}`, W - M, H - 5.5, { s: 7.5, c: EXP_C.suave, a: 'right' });
   }
   doc.setProperties({ title: `Puchia - Estadísticas de pedidos (${x.periodo})`, author: 'Puchia', subject: 'Estadísticas de pedidos' });
@@ -294,7 +294,7 @@ async function expArmarExcel(x) {
     const s = ws.getCell(2, 2); s.value = subtitulo; s.font = { name: FUENTE, size: 11, color: { argb: argb(EXP_C.suave) } }; s.alignment = { vertical: 'middle', indent: 1 };
     const g = ws.getCell(1, n); g.value = 'Estadísticas de pedidos'; g.font = { name: FUENTE, size: 15, bold: true, color: { argb: argb(EXP_C.texto) } }; g.alignment = { horizontal: 'right', vertical: 'middle' };
     const h = ws.getCell(2, n); h.value = `Generado el ${expFechaHora(x.generado)}`; h.font = { name: FUENTE, size: 10, color: { argb: argb(EXP_C.suave) } }; h.alignment = { horizontal: 'right', vertical: 'middle' };
-    const p = ws.getCell(4, 1); p.value = `Período: ${estMayus(x.periodo)}  ·  ${x.filtro}  ·  solo pedidos entregados`;
+    const p = ws.getCell(4, 1); p.value = `Período: ${estMayus(x.periodo)}  ·  ${x.filtro}  ·  ${estTextoEstados()}`;
     p.font = { name: FUENTE, size: 11, bold: true, color: { argb: argb(EXP_C.marca) } }; p.alignment = { vertical: 'middle' };
     return ws;
   };
@@ -358,7 +358,7 @@ async function expArmarExcel(x) {
   wr.addImage(idPed, { tl: { col: 4, row: f - 1 }, br: { col: 7, row: f + 10 }, editAs: 'oneCell' });
   f += 12;
   secTit('Filtro aplicado');
-  const datosFiltro = [['Período', estMayus(x.periodo)], ['Tipo de filtro', x.filtro], ['Pedidos considerados', 'Solo entregados, por fecha de pedido (hora Argentina)'],
+  const datosFiltro = [['Período', estMayus(x.periodo)], ['Tipo de filtro', x.filtro], ['Pedidos considerados', `${estEstados === 'entregados' ? 'Solo entregados' : 'Todos menos anulados'}, por fecha de pedido (hora Argentina)`],
     ['Orden de productos', `${EXP_COL_PROD[x.ordProd.col]} (${expDir(x.ordProd)})`], ['Orden de clientes', `${EXP_COL_CLI[x.ordCli.col]} (${expDir(x.ordCli)})`], ['Orden mes a mes', `${EXP_COL_MES[x.ordMes.col]} (${expDir(x.ordMes)})`]];
   datosFiltro.forEach(([a, b]) => {
     const ca = wr.getCell(f, 2), cb = wr.getCell(f, 3); wr.mergeCells(f, 3, f, 7);

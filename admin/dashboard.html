@@ -626,6 +626,15 @@
 
                 <div class="est-filtros">
                     <div class="est-grupo">
+                        <span class="est-grupo-titulo">Pedidos</span>
+                        <div class="est-fila">
+                            <select id="estEstados" class="est-control" onchange="estCambiarEstados(this.value)" aria-label="Qué pedidos contar">
+                                <option value="activos">Todos (sin anulados)</option>
+                                <option value="entregados">Solo entregados</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="est-grupo">
                         <span class="est-grupo-titulo">Período rápido</span>
                         <div class="est-segmentos">
                             <button type="button" class="est-seg" data-atajo="mes" onclick="estAtajo('mes')">Mes actual</button>
@@ -695,8 +704,8 @@
     <script src="../js/admin-planilla-stock.js?v=2026120701"></script>
     <script src="../js/admin-ordenes-io.js?v=2026100202"></script>
     <script src="../js/admin-pedidos-historicos.js?v=2026120501"></script>
-    <script src="../js/admin-estadisticas.js?v=2026120702"></script>
-    <script src="../js/admin-estadisticas-export.js?v=2026120701"></script>
+    <script src="../js/admin-estadisticas.js?v=2026120703"></script>
+    <script src="../js/admin-estadisticas-export.js?v=2026120702"></script>
     <script src="../js/admin-excel-extra.js?v=2026100905"></script>
     <script src="../js/admin-cliente-buscador.js?v=2026100901"></script>
 
