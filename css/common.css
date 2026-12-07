@@ -861,44 +861,23 @@ footer {
 }
 
 /* ═════════════════════════════════════════════════════════════════
-   BOTÓN "INSUMOS" (acceso a la sección para negocios) - destacado
+   BOTÓN "INSUMOS" (acceso a la sección para negocios)
+   Mismo tamaño y línea que el resto del menú: solo cambia el color (borde y texto violeta) y el peso.
    ═════════════════════════════════════════════════════════════════ */
+nav { align-items: center; }
 nav a.nav-insumos {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 11px 22px;
+    display: inline-block;
+    padding: 4px 16px;
+    border: 2px solid var(--purple);
     border-radius: 999px;
-    background: linear-gradient(135deg, #4a1042, var(--purple));
-    color: var(--yellow);
+    color: var(--purple);
     font-weight: 700;
-    font-size: 15px;
-    letter-spacing: .2px;
-    box-shadow: 0 4px 14px rgba(127,31,110,.35), inset 0 0 0 2px var(--yellow);
-    transition: transform .2s ease, box-shadow .2s ease;
+    line-height: 1.4;
+    transition: background .2s ease, color .2s ease;
 }
 nav a.nav-insumos:after { display: none; }
-nav a.nav-insumos:hover { color: #fff; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(127,31,110,.45), inset 0 0 0 2px var(--yellow); }
-.nav-insumos-tag {
-    background: var(--yellow);
-    color: #4a1042;
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .6px;
-    padding: 3px 8px;
-    border-radius: 999px;
-}
+nav a.nav-insumos:hover { background: var(--purple); color: #fff; }
 .mobile-nav-sidebar a.nav-insumos {
-    margin: 14px 16px;
-    border-radius: 14px;
-    border: 0;
-    background: linear-gradient(135deg, #4a1042, var(--purple));
-    color: var(--yellow);
+    color: var(--purple);
     font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
 }
-.mobile-nav-sidebar a.nav-insumos:hover { background: linear-gradient(135deg, #4a1042, var(--purple)); color: #fff; padding-left: 20px; }

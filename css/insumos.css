@@ -7,9 +7,8 @@
 .insumos-page header { background:linear-gradient(90deg,#5e1452,var(--purple)); box-shadow:0 4px 18px rgba(94,20,82,.35); border-bottom:3px solid var(--yellow); }
 .insumos-page nav a { color:rgba(255,255,255,.88); }
 .insumos-page nav a:hover { color:#fff; }
-.insumos-page nav a.nav-insumos { background:var(--yellow); color:#4a1042; box-shadow:0 4px 14px rgba(0,0,0,.25); }
-.insumos-page nav a.nav-insumos:hover { color:#4a1042; transform:translateY(-2px); box-shadow:0 8px 20px rgba(0,0,0,.3); }
-.insumos-page .nav-insumos-tag { background:var(--purple); color:#fff; }
+.insumos-page nav a.nav-insumos { border-color:#fff; color:#fff; }
+.insumos-page nav a.nav-insumos:hover, .insumos-page nav a.nav-insumos.active { background:#fff; color:var(--purple); }
 .insumos-page .search-input { background:#fff; border-color:transparent; }
 .insumos-page .hamburger-btn { color:#fff; }
 .insumos-page .search-container { width:260px; }
