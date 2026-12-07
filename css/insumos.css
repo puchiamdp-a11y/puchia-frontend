@@ -68,7 +68,7 @@
 .ins-cover.active .ins-cover-name { color:var(--purple); }
 .ins-cover-n { font-size:12px; color:var(--gray-text); }
 .ins-cover-art { border-radius:28px; }
-.ins-cover.todos .ins-cover-art { background:linear-gradient(145deg,#5e1452,var(--purple)); color:var(--yellow); font-size:30px; font-weight:700; letter-spacing:1px; }
+.ins-cover.todos .ins-cover-art { background:linear-gradient(145deg,#fff,#f3e3f0); color:var(--purple); font-size:26px; font-weight:600; letter-spacing:2px; }
 
 /* PRODUCTOS (denso) */
 .ins-tools { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
