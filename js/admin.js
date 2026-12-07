@@ -3368,6 +3368,12 @@ async function abrirEditarOrden(id) {
     // Se muestra la seña REAL del pedido (si no tiene seña, 0); antes se rellenaba con la mitad del total
     editSenaInput.value = Number(orden.sena) || 0;
     editFechaEntregaInput.value = orden.fecha_entrega ? orden.fecha_entrega.split('T')[0] : '';
+    const editFechaPedidoInput = document.getElementById('editFechaPedido');
+    if (editFechaPedidoInput) {
+      const fp = orden.created_at ? new Date(orden.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }) : '';
+      editFechaPedidoInput.value = fp;
+      editFechaPedidoInput.dataset.original = fp;
+    }
     editTotalDiv.textContent = `$${parseFloat(orden.total).toFixed(2)}`;
     editOrdenCodeP.textContent = orden.id_unico;
     if (editNotasInput) {
@@ -3693,6 +3699,9 @@ async function guardarEditarOrden() {
   const sena = parseFloat(document.getElementById('editSena').value);
   const fechaEntrega = document.getElementById('editFechaEntrega').value;
   const notas = document.getElementById('editNotas')?.value || '';
+  const fechaPedidoEl = document.getElementById('editFechaPedido');
+  const fechaPedidoNueva = fechaPedidoEl ? fechaPedidoEl.value : '';
+  const fechaPedidoOriginal = fechaPedidoEl ? (fechaPedidoEl.dataset.original || '') : '';
   const total = parseFloat(document.getElementById('editTotal').textContent.replace('$', ''));
 
   // La seña puede ser 0 (pedido sin seña todavía), pero no vacía, negativa ni mayor que el total
@@ -3751,7 +3760,9 @@ async function guardarEditarOrden() {
         sena,
         resto_a_pagar: total - sena,
         fecha_entrega: fechaEntrega || null,
-        anotacion: notas
+        anotacion: notas,
+        // Solo se manda si la cambiaron
+        ...(fechaPedidoNueva && fechaPedidoNueva !== fechaPedidoOriginal ? { fecha_pedido: fechaPedidoNueva } : {})
       })
     });
 
