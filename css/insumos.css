@@ -67,12 +67,8 @@
 .ins-cover-name { display:block; font-weight:600; font-size:15px; line-height:1.25; }
 .ins-cover.active .ins-cover-name { color:var(--purple); }
 .ins-cover-n { font-size:12px; color:var(--gray-text); }
-.forma-circulo .ins-cover-art { border-radius:50%; }
-.forma-redondeada .ins-cover-art { border-radius:38px; }
-.forma-hexagono .ins-cover-art { clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%); border:0; outline:0; }
-.forma-rombo .ins-cover-art { clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); border:0; outline:0; }
-.forma-escudo .ins-cover-art { clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%); border:0; outline:0; }
-.ins-cover.todos .ins-cover-art { background:linear-gradient(145deg,#5e1452,var(--purple)); color:var(--yellow); font-size:30px; font-weight:700; border-radius:50%; letter-spacing:1px; }
+.ins-cover-art { border-radius:28px; }
+.ins-cover.todos .ins-cover-art { background:linear-gradient(145deg,#5e1452,var(--purple)); color:var(--yellow); font-size:30px; font-weight:700; letter-spacing:1px; }
 
 /* PRODUCTOS (denso) */
 .ins-tools { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }

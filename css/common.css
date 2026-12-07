@@ -881,3 +881,44 @@ nav a.nav-insumos:hover { background: var(--purple); color: #fff; }
     color: var(--purple);
     font-weight: 700;
 }
+
+/* ═════════════════════════════════════════════════════════════════
+   CATEGORÍAS DE LA TIENDA: tarjetas redondas (círculo)
+   Las de la zona Insumos son cuadradas con esquinas redondeadas (ver insumos.css).
+   Selectores con "body" para ganar a las reglas de home.css y cliente.css.
+   ═════════════════════════════════════════════════════════════════ */
+body .categories-grid .category-card {
+    border-radius: 50%;
+    aspect-ratio: 1 / 1;
+    min-height: 0;
+    width: 165px;
+    justify-self: center;
+    padding: 10px 14px;
+    box-sizing: border-box;
+}
+body .categories-grid .category-card .category-card-icon,
+body .categories-grid .category-card .category-icon { font-size: 30px; margin-bottom: 4px; }
+body .categories-grid .category-card .category-card-name,
+body .categories-grid .category-card h3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 0;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.15;
+}
+body .categories-grid .category-card p { display: none; }
+body .categories-section .categories-grid > .category-card {
+    flex: 0 0 auto;
+    width: 165px;
+}
+body .categories-section .categories-grid { gap: 22px; }
+@media (max-width: 480px) {
+    body .categories-section .categories-grid { gap: 12px; }
+    body .categories-section .categories-grid > .category-card,
+    body .categories-grid .category-card { width: 138px; }
+    body .categories-grid .category-card .category-card-name,
+    body .categories-grid .category-card h3 { font-size: 15px; }
+}
