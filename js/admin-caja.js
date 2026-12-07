@@ -701,6 +701,11 @@ function cerrarModalTransaccionCaja() {
   document.getElementById('tipoDetectadoIndicador').textContent = '';
   document.getElementById('tipoDetectadoIndicador').style.display = 'none';
   cajaState.modalTransaccionEditando = null;
+  cajaState.modalTransaccionDeOrden = false;
+  ['inputCategoriaTransaccion', 'inputMontoTransaccion', 'inputMetodoPagoTransaccion', 'inputDescripcionTransaccion']
+    .forEach(campo => { const el = document.getElementById(campo); if (el) el.disabled = false; });
+  const aviso = document.getElementById('avisoTransaccionOrden');
+  if (aviso) aviso.style.display = 'none';
 }
 
 function actualizarTipoDetectado() {
@@ -785,6 +790,14 @@ async function editarTransaccion(id) {
   document.getElementById('inputMontoTransaccion').addEventListener('input', actualizarTipoDetectado);
   document.getElementById('inputCategoriaTransaccion').addEventListener('change', actualizarTipoDetectado);
 
+  // Pago de un pedido: solo se puede corregir la fecha
+  const deOrden = !!transaccion.orden_id;
+  cajaState.modalTransaccionDeOrden = deOrden;
+  ['inputCategoriaTransaccion', 'inputMontoTransaccion', 'inputMetodoPagoTransaccion', 'inputDescripcionTransaccion']
+    .forEach(campo => { document.getElementById(campo).disabled = deOrden; });
+  const aviso = document.getElementById('avisoTransaccionOrden');
+  if (aviso) aviso.style.display = deOrden ? 'block' : 'none';
+
   modal.classList.add('show');
 }
 
@@ -842,6 +855,31 @@ async function submitTransaccionCaja(event) {
 }
 
 async function guardarTransaccionCaja() {
+  // Pago de un pedido: se manda solamente la fecha
+  if (cajaState.modalTransaccionEditando && cajaState.modalTransaccionDeOrden) {
+    const fecha = document.getElementById('inputFechaTransaccion').value;
+    if (!fecha) { alert('Elegí una fecha'); return; }
+    try {
+      const response = await fetch(`${API_BASE_URL}/admin/caja/transacciones/${cajaState.modalTransaccionEditando}`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('puchia_admin_token')}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fecha_transaccion: fecha })
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        alert(`Error: ${error.error || error.message || 'No se pudo cambiar la fecha'}`);
+        return;
+      }
+      cerrarModalTransaccionCaja();
+      await loadCajaTransacciones();
+      renderCajaTransacciones();
+      updateCajaResumen();
+    } catch (error) {
+      console.error('❌ Error cambiando la fecha:', error);
+      alert('Error al cambiar la fecha');
+    }
+    return;
+  }
 
   const categoria_id = parseInt(document.getElementById('inputCategoriaTransaccion').value);
   let monto = parseFloat(document.getElementById('inputMontoTransaccion').value);
