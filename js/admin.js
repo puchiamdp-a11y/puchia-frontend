@@ -120,12 +120,38 @@ function populateProductCategoryDropdown() {
   select.innerHTML = '<option value="">-- Selecciona una categoría --</option>';
   select.disabled = false;
 
+  // Dos grupos para no confundir las zonas; las de insumos llevan además 📦 INSUMOS en la etiqueta,
+  // que es lo que queda visible en el desplegable ya cerrado.
+  const grupos = {
+    tienda: Object.assign(document.createElement('optgroup'), { label: 'Tienda Puchia' }),
+    insumos: Object.assign(document.createElement('optgroup'), { label: '📦 Zona Insumos (negocios)' })
+  };
   adminCategories.forEach(cat => {
     const option = document.createElement('option');
     option.value = cat.id;
-    option.textContent = cat.nombre;
-    select.appendChild(option);
+    option.dataset.insumos = cat.es_insumos === true ? '1' : '';
+    option.textContent = cat.es_insumos === true ? `📦 INSUMOS · ${cat.nombre}` : cat.nombre;
+    grupos[cat.es_insumos === true ? 'insumos' : 'tienda'].appendChild(option);
   });
+  [grupos.tienda, grupos.insumos].forEach(g => { if (g.children.length) select.appendChild(g); });
+
+  if (!select.dataset.avisoInsumos) {
+    select.dataset.avisoInsumos = '1';
+    select.addEventListener('change', actualizarAvisoCategoriaInsumos);
+  }
+  actualizarAvisoCategoriaInsumos();
+}
+
+// Aviso bajo el selector cuando la categoría elegida es de la zona Insumos
+function actualizarAvisoCategoriaInsumos() {
+  const select = document.getElementById('productCategoria');
+  const aviso = document.getElementById('productCategoriaAviso');
+  if (!select || !aviso) return;
+  const opcion = select.options[select.selectedIndex];
+  const esInsumos = !!(opcion && opcion.dataset.insumos);
+  aviso.style.display = esInsumos ? 'block' : 'none';
+  select.style.borderColor = esInsumos ? '#e0a800' : '';
+  select.style.background = esInsumos ? '#fffbea' : '';
 }
 
 // Verificar autenticación al cargar
@@ -509,7 +535,7 @@ function renderProductos(lista) {
       <td>${p.nombre}${sinFoto}</td>
       <td>$${precio}</td>
       <td id="stock-cell-${p.id}" style="cursor: pointer; padding: 8px; border-radius: 4px; background-color: transparent; transition: background 0.2s;" onclick="editarStock(${p.id}, ${p.stock_cantidad || 0})" onmouseover="this.style.backgroundColor='#f0f0f0'" onmouseout="this.style.backgroundColor='transparent'">${stockVal}</td>
-      <td>${categoria}</td>
+      <td>${p.categorias?.[0]?.es_insumos ? '<span style="font-size:11px;background:#fff3cd;color:#7a5b00;padding:2px 8px;border-radius:10px;font-weight:600;white-space:nowrap;">📦 Insumos</span> ' : ''}${categoria}</td>
       <td><button class="toggle-estado-btn ${habilitado ? 'activo' : 'inactivo'}" onclick="toggleHabilitadoProducto(${p.id}, ${habilitado})">${habilitado ? '✅ Activo' : '❌ Inactivo'}</button></td>
       <td class="acciones-cell">
         <button class="btn btn-sm btn-secondary" onclick="editProduct(${p.id})">Editar</button>
@@ -751,6 +777,7 @@ function duplicarProducto(id) {
   document.getElementById('productStock').value = original.stock_cantidad || 0;
   populateProductCategoryDropdown();
   document.getElementById('productCategoria').value = original.categorias?.[0]?.id || '';
+  actualizarAvisoCategoriaInsumos();
   const st = document.querySelector(`input[name="stockType"][value="${tipoFormularioDe(original)}"]`);
   if (st) st.checked = true;
   document.getElementById('productHabilitado').checked = original.habilitado !== false;
@@ -815,6 +842,7 @@ function editProduct(id) {
   document.getElementById('productStock').value = productoActualEnEdicion.stock_cantidad || 0;
   populateProductCategoryDropdown();
   document.getElementById('productCategoria').value = productoActualEnEdicion.categorias?.[0]?.id || '';
+  actualizarAvisoCategoriaInsumos();
   document.querySelector(`input[name="stockType"][value="${tipoFormularioDe(productoActualEnEdicion)}"]`).checked = true;
   document.getElementById('productHabilitado').checked = productoActualEnEdicion.habilitado !== false;
   cargarLimitesCompraEnFormulario(productoActualEnEdicion);
