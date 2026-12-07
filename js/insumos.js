@@ -21,10 +21,10 @@
       const c = conf.find(x => norm(x.nombre) === norm(n)) || {};
       const cant = st.prods.filter(p => p.cats.includes(n)).length;
       const art = c.imagen ? `<img src="${esc(c.imagen)}" alt="${esc(n)}" loading="lazy">` : `<span>${c.emoji || '📦'}</span>`;
-      return `<button class="ins-cover forma-${esc(c.forma || 'circulo')}${st.cat === n ? ' active' : ''}" data-cat="${esc(n)}"><span class="ins-cover-art">${art}</span><span class="ins-cover-name">${esc(n)}</span><span class="ins-cover-n">${cant} productos</span></button>`;
+      return `<button class="ins-cover${st.cat === n ? ' active' : ''}" data-cat="${esc(n)}"><span class="ins-cover-art">${art}</span><span class="ins-cover-name">${esc(n)}</span><span class="ins-cover-n">${cant} productos</span></button>`;
     };
     $('insCovers').innerHTML = nombres.length
-      ? `<button class="ins-cover todos forma-circulo${st.cat ? '' : ' active'}" data-cat=""><span class="ins-cover-art">TODO</span><span class="ins-cover-name">Ver todo</span><span class="ins-cover-n">${st.prods.length} productos</span></button>` + nombres.map(tarjeta).join('')
+      ? `<button class="ins-cover todos${st.cat ? '' : ' active'}" data-cat=""><span class="ins-cover-art">TODO</span><span class="ins-cover-name">Ver todo</span><span class="ins-cover-n">${st.prods.length} productos</span></button>` + nombres.map(tarjeta).join('')
       : '<div class="ins-msg" style="width:100%"><b>Muy pronto</b>Estamos cargando las categorías de insumos.</div>';
   }
 

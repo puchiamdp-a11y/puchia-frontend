@@ -881,3 +881,34 @@ nav a.nav-insumos:hover { background: var(--purple); color: #fff; }
     color: var(--purple);
     font-weight: 700;
 }
+
+/* ═════════════════════════════════════════════════════════════════
+   CATEGORÍAS DE LA TIENDA: tarjetas redondas (círculo)
+   Las de la zona Insumos son cuadradas con esquinas redondeadas (ver insumos.css).
+   Selectores con "body" para ganar a las reglas de home.css y cliente.css.
+   ═════════════════════════════════════════════════════════════════ */
+body .categories-grid .category-card {
+    border-radius: 50%;
+    aspect-ratio: 1 / 1;
+    min-height: 0;
+    width: min(220px, 100%);
+    justify-self: center;
+    padding: 12px 20px;
+    box-sizing: border-box;
+}
+body .categories-grid .category-card .category-card-name,
+body .categories-grid .category-card h3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 0;
+}
+body .categories-section .categories-grid > .category-card {
+    flex: 0 0 auto;
+    width: min(220px, calc(50% - 8px));
+}
+body .categories-section .categories-grid { gap: 28px; }
+@media (max-width: 480px) {
+    body .categories-section .categories-grid { gap: 14px; }
+}
