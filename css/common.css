@@ -891,11 +891,13 @@ body .categories-grid .category-card {
     border-radius: 50%;
     aspect-ratio: 1 / 1;
     min-height: 0;
-    width: min(220px, 100%);
+    width: 165px;
     justify-self: center;
-    padding: 12px 20px;
+    padding: 10px 14px;
     box-sizing: border-box;
 }
+body .categories-grid .category-card .category-card-icon,
+body .categories-grid .category-card .category-icon { font-size: 30px; margin-bottom: 4px; }
 body .categories-grid .category-card .category-card-name,
 body .categories-grid .category-card h3 {
     display: -webkit-box;
@@ -903,12 +905,20 @@ body .categories-grid .category-card h3 {
     -webkit-box-orient: vertical;
     overflow: hidden;
     margin-bottom: 0;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.15;
 }
+body .categories-grid .category-card p { display: none; }
 body .categories-section .categories-grid > .category-card {
     flex: 0 0 auto;
-    width: min(220px, calc(50% - 8px));
+    width: 165px;
 }
-body .categories-section .categories-grid { gap: 28px; }
+body .categories-section .categories-grid { gap: 22px; }
 @media (max-width: 480px) {
-    body .categories-section .categories-grid { gap: 14px; }
+    body .categories-section .categories-grid { gap: 12px; }
+    body .categories-section .categories-grid > .category-card,
+    body .categories-grid .category-card { width: 138px; }
+    body .categories-grid .category-card .category-card-name,
+    body .categories-grid .category-card h3 { font-size: 15px; }
 }
