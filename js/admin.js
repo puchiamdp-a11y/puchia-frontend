@@ -5258,10 +5258,10 @@ function renderCategorias(categorias) {
   tbody.innerHTML = categorias.map(cat => `
     <tr>
       <td>${cat.id}</td>
-      <td><strong>${cat.emoji ? cat.emoji + ' ' : ''}${cat.nombre}</strong>${cat.en_menu ? ' <span style="font-size: 11px; background: #ede7f6; color: #5e35b1; padding: 2px 8px; border-radius: 10px;">En menú</span>' : ''}</td>
+      <td><strong>${cat.emoji ? cat.emoji + ' ' : ''}${cat.nombre}</strong>${cat.en_menu ? ' <span style="font-size: 11px; background: #ede7f6; color: #5e35b1; padding: 2px 8px; border-radius: 10px;">En menú</span>' : ''}${cat.es_insumos ? ' <span style="font-size: 11px; background: #fff3cd; color: #7a5b00; padding: 2px 8px; border-radius: 10px;">Zona Insumos</span>' : ''}</td>
       <td style="color: #666; max-width: 300px; overflow: hidden; text-overflow: ellipsis;">${cat.descripcion || '—'}</td>
       <td>
-        <button class="btn btn-sm btn-secondary" onclick="editarCategoria(${cat.id}, '${cat.nombre.replace(/'/g, "\\'")}', '${(cat.emoji || '').replace(/'/g, "\\'")}', '${(cat.descripcion || '').replace(/'/g, "\\'")}', ${cat.en_menu === true})" title="Editar">✏️ Editar</button>
+        <button class="btn btn-sm btn-secondary" onclick="editarCategoria(${cat.id}, '${cat.nombre.replace(/'/g, "\\'")}', '${(cat.emoji || '').replace(/'/g, "\\'")}', '${(cat.descripcion || '').replace(/'/g, "\\'")}', ${cat.en_menu === true}, ${cat.es_insumos === true})" title="Editar">✏️ Editar</button>
         <button class="btn btn-sm btn-danger" onclick="eliminarCategoria(${cat.id})" title="Eliminar">🗑️ Eliminar</button>
       </td>
     </tr>
@@ -5274,6 +5274,7 @@ async function guardarCategoria() {
   const descripcion = document.getElementById('categoriaDescripcion').value.trim();
   const categoriaId = document.getElementById('categoriaId').value;
   const enMenu = document.getElementById('categoriaEnMenu').checked;
+  const esInsumos = document.getElementById('categoriaEsInsumos').checked;
 
   // Validar nombre
   if (!nombre) {
@@ -5298,7 +5299,8 @@ async function guardarCategoria() {
         nombre: nombre,
         emoji: emoji || null,
         descripcion: descripcion || null,
-        en_menu: enMenu
+        en_menu: enMenu,
+        es_insumos: esInsumos
       })
     });
 
@@ -5314,6 +5316,7 @@ async function guardarCategoria() {
       document.getElementById('categoriaEmoji').value = '';
       document.getElementById('categoriaDescripcion').value = '';
       document.getElementById('categoriaEnMenu').checked = false;
+      document.getElementById('categoriaEsInsumos').checked = false;
       document.getElementById('cancelarCategoriaBtn').style.display = 'none';
 
       // Recargar tabla
@@ -5327,12 +5330,13 @@ async function guardarCategoria() {
   }
 }
 
-function editarCategoria(id, nombre, emoji, descripcion, enMenu) {
+function editarCategoria(id, nombre, emoji, descripcion, enMenu, esInsumos) {
   document.getElementById('categoriaId').value = id;
   document.getElementById('categoriaNombre').value = nombre;
   document.getElementById('categoriaEmoji').value = emoji || '';
   document.getElementById('categoriaDescripcion').value = descripcion;
   document.getElementById('categoriaEnMenu').checked = enMenu === true;
+  document.getElementById('categoriaEsInsumos').checked = esInsumos === true;
   document.getElementById('cancelarCategoriaBtn').style.display = 'inline-block';
   document.getElementById('categoriaNombre').focus();
 }
@@ -5481,6 +5485,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('categoriaNombre').value = '';
       document.getElementById('categoriaDescripcion').value = '';
       document.getElementById('categoriaEnMenu').checked = false;
+      document.getElementById('categoriaEsInsumos').checked = false;
       cancelarBtn.style.display = 'none';
     });
   }

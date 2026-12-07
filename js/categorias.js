@@ -8,7 +8,7 @@ async function loadCategoriasFromAPI() {
     window.__categoriasResp = window.__categoriasResp || fetch(`${window.API_BASE_URL || 'https://puchia-backend-production.up.railway.app/api/v1'}/categorias`, { cache: 'no-cache' }).then(r => r.json());
     const data = await window.__categoriasResp;
 
-    categories = data.data.map(cat => ({
+    categories = data.data.filter(cat => !window.esCategoriaInsumos(cat)).map(cat => ({
       id: cat.nombre.toLowerCase().replace(/ñ/g, 'n'),
       name: cat.nombre,
       icon: getIconoCategoria(cat.nombre, cat.emoji),
