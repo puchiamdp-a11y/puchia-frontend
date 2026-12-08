@@ -62,14 +62,14 @@ async function performSearch(query, dropdownElement) {
     try {
         // Fetch both products and categories in parallel
         const [productsResponse, categoriesResponse] = await Promise.all([
-            fetch(`/api/v1/productos?search=${encodeURIComponent(query)}&limite=5`),
-            fetch(`/api/v1/categorias?search=${encodeURIComponent(query)}&limite=5`)
+            fetch(`/api/v1/productos?search=${encodeURIComponent(query)}&habilitado=true&limite=30`),
+            fetch(`/api/v1/categorias?search=${encodeURIComponent(query)}&limite=20`)
         ]);
 
         const productsData = await productsResponse.json();
         const categoriesData = await categoriesResponse.json();
-        if (productsData.data) productsData.data = productsData.data.filter(p => !window.esProductoInsumos(p));
-        if (categoriesData.data) categoriesData.data = categoriesData.data.filter(c => !window.esCategoriaInsumos(c));
+        if (productsData.data) productsData.data = productsData.data.filter(p => !window.esProductoInsumos(p)).slice(0, 8);
+        if (categoriesData.data) categoriesData.data = categoriesData.data.filter(c => !window.esCategoriaInsumos(c)).slice(0, 5);
 
         currentSearchResults = [];
         let html = '';
