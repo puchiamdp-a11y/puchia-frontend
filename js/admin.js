@@ -2228,73 +2228,54 @@ function searchOrders(query) {
   applyOrderFilters();
 }
 
-// Exportar órdenes filtradas a Excel
+// Exportar Excel de pedidos filtrados, CON productos: una fila por producto (pensado para estadísticas / tablas dinámicas).
+// Números y fechas van como valores reales (no texto con "$") para poder sumar y agrupar en Excel.
 function exportarOrdenesToExcel() {
   if (filteredOrdersData.length === 0) {
     puchiaAlert('No hay órdenes para exportar', 'warning');
     return;
   }
-
-  const btn = event.target.closest('button');
-  const textOriginal = btn.textContent;
-  btn.textContent = '⏳ Exportando...';
-  btn.disabled = true;
-
+  const num = v => (v === null || v === undefined || v === '' ? null : Number(v));
+  const iso = d => {
+    const f = d ? new Date(d) : null;
+    return f && !isNaN(f) ? f.toISOString().slice(0, 10) : '';
+  };
   try {
-    // Preparar datos para Excel
-    const excelData = filteredOrdersData.map(orden => {
-      const restoPagar = (orden.resto_a_pagar !== null && orden.resto_a_pagar !== undefined ? parseFloat(orden.resto_a_pagar) : (parseFloat(orden.total) - (parseFloat(orden.sena) || 0)));
-      const fechaCompra = formatDateLong(getOrderCreatedDate(orden));
-      const fechaEntrega = formatDateLong(orden.fecha_entrega);
-      const shortId = formatShortOrderId(orden);
-
-      return {
-        'Número': shortId,
-        'Fecha Compra': fechaCompra,
-        'Cliente': orden.cliente_nombre,
-        'Resto a Pagar': `$${restoPagar.toFixed(2)}`,
-        'Total': `$${parseFloat(orden.total).toFixed(2)}`,
+    const filas = [];
+    filteredOrdersData.forEach(orden => {
+      const base = {
+        'Número': formatShortOrderId(orden),
+        'Fecha Compra': iso(getOrderCreatedDate(orden)),
+        'Fecha Entrega': iso(orden.fecha_entrega),
         'Estado': orden.estado,
-        'Entrega Estimada': fechaEntrega
+        'Código Cliente': orden.cliente_codigo || '',
+        'Cliente': orden.cliente_nombre,
+        'Ciudad': orden.cliente_ciudad || ''
       };
+      const items = orden.items && orden.items.length ? orden.items : [null];
+      items.forEach(item => {
+        filas.push({
+          ...base,
+          'Producto': item ? (item.producto?.nombre || `(producto #${item.producto_id})`) : '(sin productos)',
+          'Opción': item ? (item.atributos_json?.opcion || '') : '',
+          'Cantidad': item ? num(item.cantidad) : null,
+          'Precio Unitario': item ? num(item.precio_unitario) : null,
+          'Subtotal Producto': item ? num(item.subtotal) : null,
+          'Total Pedido': num(orden.total)   // se repite en cada fila del pedido: no sumar esta columna
+        });
+      });
     });
 
-    // Crear workbook y worksheet
-    const ws = XLSX.utils.json_to_sheet(excelData);
+    const ws = XLSX.utils.json_to_sheet(filas);
+    ws['!cols'] = [12, 12, 12, 14, 14, 22, 16, 34, 22, 9, 14, 16, 14].map(wch => ({ wch }));
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Órdenes');
-
-    // Ajustar anchos de columna
-    ws['!cols'] = [
-      { wch: 12 }, // Número
-      { wch: 14 }, // Fecha Compra
-      { wch: 20 }, // Cliente
-      { wch: 13 }, // Resto a Pagar
-      { wch: 13 }, // Total
-      { wch: 15 }, // Estado
-      { wch: 14 }  // Entrega
-    ];
-
-    // Generar nombre de archivo con fecha
-    const ahora = new Date();
-    const fecha = ahora.toLocaleDateString('es-AR').replace(/\//g, '-');
-    const nombreArchivo = `puchia_ordenes_${fecha}.xlsx`;
-
-    // Descargar archivo
-    XLSX.writeFile(wb, nombreArchivo);
-
-    btn.textContent = '✅ ¡Exportado!';
-    setTimeout(() => {
-      btn.textContent = textOriginal;
-      btn.disabled = false;
-    }, 2000);
-
-    puchiaAlert(`Exportadas ${excelData.length} órdenes`, 'success');
+    XLSX.utils.book_append_sheet(wb, ws, 'Pedidos con productos');
+    const fecha = new Date().toLocaleDateString('es-AR').replace(/\//g, '-');
+    XLSX.writeFile(wb, `puchia_pedidos_productos_${fecha}.xlsx`);
+    puchiaAlert(`Exportadas ${filas.length} líneas de producto (${filteredOrdersData.length} pedidos)`, 'success');
   } catch (error) {
-    console.error('Error exportando Excel:', error);
+    console.error('Error exportando pedidos con productos:', error);
     puchiaAlert('Error al exportar: ' + error.message, 'error');
-    btn.textContent = textOriginal;
-    btn.disabled = false;
   }
 }
 
