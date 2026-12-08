@@ -40,11 +40,11 @@
     const img = p.portada ? `<img src="${esc(resolveMediaUrl(p.portada))}" alt="${esc(p.name)}" loading="lazy" onerror="this.replaceWith(document.createTextNode('${p.icon || '📦'}'))">` : (p.icon || '📦');
     const badge = ag ? '<span class="ins-badge off">Sin stock</span>' : p.compra_minima ? `<span class="ins-badge">Mín. ${p.compra_minima} u.</span>` : '';
     const accion = consultar(p)
-      ? `<a class="ins-add ins-add-alt" data-whatsapp data-msg="Hola! Quiero consultar por &quot;${esc(p.name)}&quot; (insumos)." target="_blank" href="#">Consultar</a>`
+      ? `<button class="ins-add ins-add-alt" data-open="${p.id}">${p.es_combo ? 'Armar combo' : 'Elegir opciones'}</button>`
       : ag ? '<button class="ins-add" disabled>Agotado</button>'
       : `<div class="ins-qty" data-id="${p.id}"><button type="button" data-d="-1" aria-label="Menos">−</button><input type="number" min="${min}" value="${min}" inputmode="numeric" aria-label="Cantidad"><button type="button" data-d="1" aria-label="Más">+</button></div><button class="ins-add" data-add="${p.id}">Agregar</button>`;
-    return `<article class="ins-card${ag ? ' off' : ''}"><div class="ins-img">${img}${badge}</div>
-      <div class="ins-info"><h3 title="${esc(p.name)}">${esc(p.name)}</h3><div class="ins-cat">${esc(p.cats.join(' · '))}</div><div class="ins-price">${formatCurrency(p.price)}<small>c/u</small></div></div>
+    return `<article class="ins-card${ag ? ' off' : ''}"><div class="ins-img" data-open="${p.id}" style="cursor:pointer">${img}${badge}</div>
+      <div class="ins-info"><h3 data-open="${p.id}" style="cursor:pointer" title="${esc(p.name)}">${esc(p.name)}</h3><div class="ins-cat">${esc(p.cats.join(' · '))}</div><div class="ins-price">${formatCurrency(p.price)}<small>c/u</small></div></div>
       <div class="ins-actions">${accion}</div></article>`;
   }
   function aplicarMensajes() {
@@ -66,15 +66,68 @@
 
   /* ---------- Carrito (el de Puchia) ---------- */
   function agregar(id, qty) {
-    const p = st.prods.find(x => x.id === id); if (!p) return;
+    const p = st.prods.find(x => x.id === id); if (!p) return false;
     const min = p.compra_minima || 1; qty = qty >= 1 ? qty : min;
     const cart = getCart(), key = claveLinea(p.id), linea = cart.find(i => i.key === key), total = (linea ? linea.qty : 0) + qty;
-    if (total < min) return showToast(`Mínimo de compra ${min} unidades`, 'error');
-    if (p.controla_stock && total > p.stock_cantidad) return showToast(`Solo hay ${p.stock_cantidad} disponible(s) de ${p.name}`, 'error');
+    if (total < min) { showToast(`Mínimo de compra ${min} unidades`, 'error'); return false; }
+    if (p.controla_stock && total > p.stock_cantidad) { showToast(`Solo hay ${p.stock_cantidad} disponible(s) de ${p.name}`, 'error'); return false; }
     if (linea) linea.qty = total; else cart.push({ ...p, key, qty });
     saveCart(cart); updateCartCount(); renderCartSidebar();
     showToast(`✅ ${qty} × ${p.name} agregado al carrito`, 'success');
+    return true;
   }
+
+
+  /* ---------- Detalle de producto (mismo modal y selector de opciones/combos que la tienda) ---------- */
+  function cerrarDetalle() { const m = $('productDetailModal'); if (m) m.remove(); }
+  window.closeProductDetail = cerrarDetalle;
+  window.stepDetailMedia = d => { const g = window._insGal; if (g && g.fotos.length > 1) irFoto((g.idx + d + g.fotos.length) % g.fotos.length); };
+  function irFoto(i) {
+    const g = window._insGal; if (!g) return; g.idx = i;
+    const m = $('detailMainMedia'); if (m) m.src = resolveMediaUrl(g.fotos[i].url);
+    document.querySelectorAll('#productDetailModal .pd-thumb').forEach((t, k) => { t.style.borderColor = k === i ? '#9b2d7d' : 'transparent'; });
+  }
+  window.openProductDetail = function (id) {
+    const p = st.prods.find(x => x.id === id) || insumosProducts.find(x => x.id === id);
+    if (!p) return showToast('Producto no encontrado', 'error');
+    cerrarDetalle();
+    const fotos = (p.media || []).filter(m => m.tipo !== 'video');
+    const portada = fotos.find(m => m.es_portada) || fotos[0] || null;
+    window._insGal = { fotos, idx: Math.max(0, fotos.indexOf(portada)) };
+    const thumbs = fotos.length > 1 ? `<div style="display:flex;gap:6px;overflow-x:auto;padding:8px 0;">${fotos.map((m, i) => `<img src="${esc(resolveMediaUrl(m.url))}" class="pd-thumb" style="width:56px;height:56px;object-fit:cover;border-radius:6px;cursor:pointer;flex:0 0 auto;border:2px solid transparent;" onclick="stepDetailMedia(${i} - window._insGal.idx)">`).join('')}</div>` : '';
+    const imagen = portada
+      ? `<div class="pd-gallery">${fotos.length > 1 ? '<button type="button" class="pd-arrow pd-arrow-prev" aria-label="Foto anterior" onclick="stepDetailMedia(-1)">‹</button><button type="button" class="pd-arrow pd-arrow-next" aria-label="Foto siguiente" onclick="stepDetailMedia(1)">›</button>' : ''}<img id="detailMainMedia" src="${esc(resolveMediaUrl(portada.url))}" alt="${esc(p.name)}" style="width:100%;max-height:min(72vh,640px);object-fit:contain;border-radius:10px;display:block;"></div>${thumbs}`
+      : `<div style="font-size:100px;text-align:center;">${p.icon || '📦'}</div>`;
+    const min = p.compra_minima || 1, ag = agotado(p);
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="product-detail-modal" id="productDetailModal" style="display:flex">
+        <div class="modal-box">
+          <button class="modal-box-close" aria-label="Cerrar">✕</button>
+          <div class="modal-detail-content">
+            <div class="modal-image-wrapper">${imagen}</div>
+            <div class="modal-content-wrapper">
+              <p class="detail-price">${precioProducto(p)}</p>
+              <h2 class="modal-title">${esc(p.name)}</h2>
+              <div class="detail-quantity-wrap"><div class="detail-quantity qty-container-responsive" style="margin-bottom:16px;padding:0 0 16px;border-bottom:1px solid #eee;">
+                <button class="qty-decrease qty-button-responsive">−</button><input type="number" class="qty-input qty-input-responsive" value="${min}" min="${min}"><button class="qty-increase qty-button-responsive">+</button>
+              </div>${leyendaMinimoCompra(p)}</div>
+              <div class="detail-description">${p.descripcion_completa || p.descripcion || '<em>Sin descripción disponible</em>'}</div>
+              <button class="btn-add-cart modal-add-cart" ${ag ? 'disabled' : ''}>${ag ? 'Agotado' : etiquetaAgregar(p)}</button>
+            </div>
+          </div>
+        </div>
+      </div>`);
+    const modal = $('productDetailModal'), qty = modal.querySelector('.qty-input');
+    modal.querySelector('.qty-decrease').addEventListener('click', () => { qty.value = Math.max(min, (parseInt(qty.value, 10) || min) - 1); });
+    modal.querySelector('.qty-increase').addEventListener('click', () => { qty.value = (parseInt(qty.value, 10) || 0) + 1; });
+    modal.querySelector('.modal-box-close').addEventListener('click', cerrarDetalle);
+    cerrarAlTocarFuera(modal, cerrarDetalle);
+    if (p.es_combo && typeof montarSelectorCombo === 'function') montarSelectorCombo(modal, p);
+    else if (p.tiene_opciones && typeof montarSelectorOpciones === 'function') montarSelectorOpciones(modal, p);
+    else modal.querySelector('.modal-add-cart').addEventListener('click', () => {
+      if (agregar(p.id, parseInt(qty.value, 10) || min)) cerrarDetalle();
+    });
+  };
 
   function eventos() {
     let t; $('globalSearch').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { st.q = e.target.value; renderProductos(); if (st.q) $('productos').scrollIntoView({ behavior: 'smooth' }); }, 200); });
@@ -83,6 +136,7 @@
     ['Grid', 'List'].forEach(v => $('view' + v).addEventListener('click', () => { st.vista = v.toLowerCase(); localStorage.setItem('puchia_insumos_vista', st.vista); renderProductos(); }));
     $('insCovers').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (!b) return; st.cat = b.dataset.cat; renderPortadas(); renderProductos(); $('productos').scrollIntoView({ behavior: 'smooth' }); });
     $('insGrid').addEventListener('click', e => {
+      const o = e.target.closest('[data-open]'); if (o) { window.openProductDetail(Number(o.dataset.open)); return; }
       const d = e.target.closest('[data-d]');
       if (d) { const i = d.parentElement.querySelector('input'), p = st.prods.find(x => x.id === Number(d.parentElement.dataset.id)); i.value = Math.max((p && p.compra_minima) || 1, (parseInt(i.value, 10) || 1) + Number(d.dataset.d)); return; }
       const a = e.target.closest('[data-add]'); if (a) agregar(Number(a.dataset.add), parseInt(a.parentElement.querySelector('input').value, 10));

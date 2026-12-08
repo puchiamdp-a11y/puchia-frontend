@@ -311,7 +311,7 @@ function generateId(prefix = 'ORD') {
  * ➕ Agregar producto al carrito forzadamente (último disponible)
  */
 function addToCartForced(productId) {
-    const allProds = [...(allProducts || []), ...(promoProducts || [])];
+    const allProds = [...(allProducts || []), ...(promoProducts || []), ...(typeof insumosProducts !== 'undefined' ? insumosProducts : [])];
     const product = allProds.find(p => p.id === productId);
     if (!product) {
         showToast('Producto no encontrado', 'error');
@@ -576,7 +576,7 @@ function removeItem(key) {
 function openProductFromCart(productId) {
     closeCart();
     // Buscar el producto en los datos disponibles
-    const product = allProducts?.find(p => p.id === productId) || promoProducts?.find(p => p.id === productId);
+    const product = allProducts?.find(p => p.id === productId) || promoProducts?.find(p => p.id === productId) || (typeof insumosProducts !== 'undefined' && insumosProducts.find(p => p.id === productId));
     if (product && window.openProductDetail) {
         window.openProductDetail(productId);
     } else {
