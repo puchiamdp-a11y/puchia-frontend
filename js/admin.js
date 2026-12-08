@@ -2228,9 +2228,9 @@ function searchOrders(query) {
   applyOrderFilters();
 }
 
-// Exportar pedidos filtrados CON productos: una fila por producto (pensado para estadísticas / tablas dinámicas).
+// Exportar Excel de pedidos filtrados, CON productos: una fila por producto (pensado para estadísticas / tablas dinámicas).
 // Números y fechas van como valores reales (no texto con "$") para poder sumar y agrupar en Excel.
-function exportarOrdenesConProductosToExcel() {
+function exportarOrdenesToExcel() {
   if (filteredOrdersData.length === 0) {
     puchiaAlert('No hay órdenes para exportar', 'warning');
     return;
@@ -2276,76 +2276,6 @@ function exportarOrdenesConProductosToExcel() {
   } catch (error) {
     console.error('Error exportando pedidos con productos:', error);
     puchiaAlert('Error al exportar: ' + error.message, 'error');
-  }
-}
-
-// Exportar órdenes filtradas a Excel
-function exportarOrdenesToExcel() {
-  if (filteredOrdersData.length === 0) {
-    puchiaAlert('No hay órdenes para exportar', 'warning');
-    return;
-  }
-
-  const btn = event.target.closest('button');
-  const textOriginal = btn.textContent;
-  btn.textContent = '⏳ Exportando...';
-  btn.disabled = true;
-
-  try {
-    // Preparar datos para Excel
-    const excelData = filteredOrdersData.map(orden => {
-      const restoPagar = (orden.resto_a_pagar !== null && orden.resto_a_pagar !== undefined ? parseFloat(orden.resto_a_pagar) : (parseFloat(orden.total) - (parseFloat(orden.sena) || 0)));
-      const fechaCompra = formatDateLong(getOrderCreatedDate(orden));
-      const fechaEntrega = formatDateLong(orden.fecha_entrega);
-      const shortId = formatShortOrderId(orden);
-
-      return {
-        'Número': shortId,
-        'Fecha Compra': fechaCompra,
-        'Cliente': orden.cliente_nombre,
-        'Resto a Pagar': `$${restoPagar.toFixed(2)}`,
-        'Total': `$${parseFloat(orden.total).toFixed(2)}`,
-        'Estado': orden.estado,
-        'Entrega Estimada': fechaEntrega
-      };
-    });
-
-    // Crear workbook y worksheet
-    const ws = XLSX.utils.json_to_sheet(excelData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Órdenes');
-
-    // Ajustar anchos de columna
-    ws['!cols'] = [
-      { wch: 12 }, // Número
-      { wch: 14 }, // Fecha Compra
-      { wch: 20 }, // Cliente
-      { wch: 13 }, // Resto a Pagar
-      { wch: 13 }, // Total
-      { wch: 15 }, // Estado
-      { wch: 14 }  // Entrega
-    ];
-
-    // Generar nombre de archivo con fecha
-    const ahora = new Date();
-    const fecha = ahora.toLocaleDateString('es-AR').replace(/\//g, '-');
-    const nombreArchivo = `puchia_ordenes_${fecha}.xlsx`;
-
-    // Descargar archivo
-    XLSX.writeFile(wb, nombreArchivo);
-
-    btn.textContent = '✅ ¡Exportado!';
-    setTimeout(() => {
-      btn.textContent = textOriginal;
-      btn.disabled = false;
-    }, 2000);
-
-    puchiaAlert(`Exportadas ${excelData.length} órdenes`, 'success');
-  } catch (error) {
-    console.error('Error exportando Excel:', error);
-    puchiaAlert('Error al exportar: ' + error.message, 'error');
-    btn.textContent = textOriginal;
-    btn.disabled = false;
   }
 }
 
