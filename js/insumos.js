@@ -5,6 +5,7 @@
   const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = id => document.getElementById(id);
+  const emojisAdmin = {}; // nombre normalizado -> emoji cargado en el admin
   const st = { prods: [], cat: '', q: '', orden: 'nombre', soloStock: false, vista: localStorage.getItem('puchia_insumos_vista') === 'list' ? 'list' : 'grid' };
 
   const cats = p => (p.categorias || []).filter(window.esCategoriaInsumos).map(c => c.nombre);
@@ -22,7 +23,7 @@
     const tarjeta = n => {
       const c = conf.find(x => norm(x.nombre) === norm(n)) || {};
       const cant = st.prods.filter(p => p.cats.includes(n)).length;
-      const art = c.imagen ? `<img src="${esc(c.imagen)}" alt="${esc(n)}" loading="lazy">` : `<span>${c.emoji || '📦'}</span>`;
+      const art = c.imagen ? `<img src="${esc(c.imagen)}" alt="${esc(n)}" loading="lazy">` : `<span>${emojisAdmin[norm(n)] || c.emoji || '📦'}</span>`;
       return `<button class="ins-cover${st.cat === n ? ' active' : ''}" data-cat="${esc(n)}"><span class="ins-cover-art">${art}</span><span class="ins-cover-name">${esc(n)}</span><span class="ins-cover-n">${cant} productos</span></button>`;
     };
     $('insCovers').innerHTML = nombres.length
@@ -155,6 +156,10 @@
     updateLogoAndFavicon();
     await loadProductsFromAPI();
     if (productsLoadError) { $('insGrid').innerHTML = '<div class="ins-msg"><b>No pudimos cargar los productos</b>Revisá tu conexión e intentá de nuevo.</div>'; return; }
+    try {
+      const r = await fetch(`${API_BASE_URL}/categorias`, { cache: 'no-store' }), d = await r.json();
+      (d.data || []).forEach(c => { if (c.emoji) emojisAdmin[norm(c.nombre)] = c.emoji; });
+    } catch (e) { /* sin emojis del admin se usan los de la config */ }
     st.prods = insumosProducts.map(p => ({ ...p, cats: cats(p) }));
     renderPortadas(); renderProductos();
   }
