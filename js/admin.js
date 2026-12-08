@@ -106,9 +106,28 @@ async function loadAdminCategories() {
   }
 }
 
-function populateProductCategoryDropdown() {
+// Las categorías se cargan al abrir el admin; si se creó una después, el desplegable no la tenía.
+// Cada vez que se arma el desplegable se vuelve a pedir la lista y, si cambió, se repinta conservando la elección.
+let refrescandoCategorias = false;
+async function refrescarCategoriasProducto() {
+  if (refrescandoCategorias) return;
+  refrescandoCategorias = true;
+  try {
+    const antes = JSON.stringify(adminCategories.map(c => [c.id, c.nombre, c.es_insumos]));
+    await loadAdminCategories();
+    if (JSON.stringify(adminCategories.map(c => [c.id, c.nombre, c.es_insumos])) !== antes) {
+      const select = document.getElementById('productCategoria');
+      const elegida = select ? select.value : '';
+      populateProductCategoryDropdown(true);
+      if (select && elegida) { select.value = elegida; actualizarAvisoCategoriaInsumos(); }
+    }
+  } finally { refrescandoCategorias = false; }
+}
+
+function populateProductCategoryDropdown(sinRefrescar) {
   const select = document.getElementById('productCategoria');
   if (!select) return;
+  if (!sinRefrescar) refrescarCategoriasProducto();
 
 
   if (adminCategories.length === 0) {
@@ -5261,7 +5280,8 @@ async function loadCategorias() {
       }
     });
     const data = await response.json();
-    renderCategorias(data.data || []);
+    adminCategories = data.data || [];
+    renderCategorias(adminCategories);
   } catch (error) {
     console.error('Error cargando categorías:', error);
     puchiaAlert('Error al cargar categorías', 'error');
