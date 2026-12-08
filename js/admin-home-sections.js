@@ -1330,7 +1330,10 @@ async function uploadBannerImage(file, bannerElement, imageHiddenInput, imagePre
     // Sección nueva (id null): aún no existe en el servidor, así que no hay endpoint
     // /home-sections/:id al que subir. La imagen se guarda como data URL en el campo
     // oculto y viaja en config.banners al pulsar "Guardar Sección".
-    if (currentEditingSection.id === null) {
+    // Lo mismo pasa con un banner agregado en pantalla que todavía no se guardó en una sección existente:
+    // el servidor no tiene ese índice ("Índice de banner inválido"), así que se guarda al pulsar "Guardar Sección".
+    const bannersGuardados = (currentEditingSection.config && currentEditingSection.config.banners) || [];
+    if (currentEditingSection.id === null || !bannersGuardados[bannerIndex]) {
       const allowedMimes = ['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp'];
       if (!allowedMimes.includes(file.type)) {
         throw new Error('Formato no válido. Permitidos: PNG, JPEG, SVG, WebP');
