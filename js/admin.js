@@ -2228,6 +2228,57 @@ function searchOrders(query) {
   applyOrderFilters();
 }
 
+// Exportar pedidos filtrados CON productos: una fila por producto (pensado para estadísticas / tablas dinámicas).
+// Números y fechas van como valores reales (no texto con "$") para poder sumar y agrupar en Excel.
+function exportarOrdenesConProductosToExcel() {
+  if (filteredOrdersData.length === 0) {
+    puchiaAlert('No hay órdenes para exportar', 'warning');
+    return;
+  }
+  const num = v => (v === null || v === undefined || v === '' ? null : Number(v));
+  const iso = d => {
+    const f = d ? new Date(d) : null;
+    return f && !isNaN(f) ? f.toISOString().slice(0, 10) : '';
+  };
+  try {
+    const filas = [];
+    filteredOrdersData.forEach(orden => {
+      const base = {
+        'Número': formatShortOrderId(orden),
+        'Fecha Compra': iso(getOrderCreatedDate(orden)),
+        'Fecha Entrega': iso(orden.fecha_entrega),
+        'Estado': orden.estado,
+        'Código Cliente': orden.cliente_codigo || '',
+        'Cliente': orden.cliente_nombre,
+        'Ciudad': orden.cliente_ciudad || ''
+      };
+      const items = orden.items && orden.items.length ? orden.items : [null];
+      items.forEach(item => {
+        filas.push({
+          ...base,
+          'Producto': item ? (item.producto?.nombre || `(producto #${item.producto_id})`) : '(sin productos)',
+          'Opción': item ? (item.atributos_json?.opcion || '') : '',
+          'Cantidad': item ? num(item.cantidad) : null,
+          'Precio Unitario': item ? num(item.precio_unitario) : null,
+          'Subtotal Producto': item ? num(item.subtotal) : null,
+          'Total Pedido': num(orden.total)   // se repite en cada fila del pedido: no sumar esta columna
+        });
+      });
+    });
+
+    const ws = XLSX.utils.json_to_sheet(filas);
+    ws['!cols'] = [12, 12, 12, 14, 14, 22, 16, 34, 22, 9, 14, 16, 14].map(wch => ({ wch }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Pedidos con productos');
+    const fecha = new Date().toLocaleDateString('es-AR').replace(/\//g, '-');
+    XLSX.writeFile(wb, `puchia_pedidos_productos_${fecha}.xlsx`);
+    puchiaAlert(`Exportadas ${filas.length} líneas de producto (${filteredOrdersData.length} pedidos)`, 'success');
+  } catch (error) {
+    console.error('Error exportando pedidos con productos:', error);
+    puchiaAlert('Error al exportar: ' + error.message, 'error');
+  }
+}
+
 // Exportar órdenes filtradas a Excel
 function exportarOrdenesToExcel() {
   if (filteredOrdersData.length === 0) {
