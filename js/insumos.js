@@ -9,6 +9,8 @@
 
   const cats = p => (p.categorias || []).filter(window.esCategoriaInsumos).map(c => c.nombre);
   const consultar = p => p.tiene_opciones || p.es_combo;
+  const UMBRAL_ILIMITADO = 10000;
+  const stockTxt = p => !p.controla_stock || p.stock_cantidad >= UMBRAL_ILIMITADO ? '' : `${p.stock_cantidad} disponible${p.stock_cantidad === 1 ? '' : 's'}`;
   const agotado = p => p.controla_stock && !consultar(p) && !(p.stock_cantidad > 0);
 
   /* ---------- Portadas ---------- */
@@ -42,9 +44,9 @@
     const accion = consultar(p)
       ? `<button class="ins-add ins-add-alt" data-open="${p.id}">${p.es_combo ? 'Armar combo' : 'Elegir opciones'}</button>`
       : ag ? '<button class="ins-add" disabled>Agotado</button>'
-      : `<div class="ins-qty" data-id="${p.id}"><button type="button" data-d="-1" aria-label="Menos">−</button><input type="number" min="${min}" value="${min}" inputmode="numeric" aria-label="Cantidad"><button type="button" data-d="1" aria-label="Más">+</button></div><button class="ins-add" data-add="${p.id}">Agregar</button>`;
+      : `<div class="ins-qty" data-id="${p.id}"><button type="button" data-d="-1" aria-label="Menos">−</button><input type="number" min="${min}"${p.controla_stock && p.stock_cantidad < UMBRAL_ILIMITADO ? ` max="${p.stock_cantidad}"` : ''} value="${min}" inputmode="numeric" aria-label="Cantidad"><button type="button" data-d="1" aria-label="Más">+</button></div><button class="ins-add" data-add="${p.id}">Agregar</button>`;
     return `<article class="ins-card${ag ? ' off' : ''}"><div class="ins-img" data-open="${p.id}" style="cursor:pointer">${img}${badge}</div>
-      <div class="ins-info"><h3 data-open="${p.id}" style="cursor:pointer" title="${esc(p.name)}">${esc(p.name)}</h3><div class="ins-cat">${esc(p.cats.join(' · '))}</div><div class="ins-price">${formatCurrency(p.price)}<small>c/u</small></div></div>
+      <div class="ins-info"><h3 data-open="${p.id}" style="cursor:pointer" title="${esc(p.name)}">${esc(p.name)}</h3><div class="ins-cat">${esc(p.cats.join(' · '))}</div><div class="ins-price">${formatCurrency(p.price)}<small>c/u</small></div>${!ag && !consultar(p) && stockTxt(p) ? `<div class="ins-stock" style="font-size:12px;color:#6b6b6b;margin-top:2px;">Stock: <b>${stockTxt(p)}</b></div>` : ''}</div>
       <div class="ins-actions">${accion}</div></article>`;
   }
   function aplicarMensajes() {
@@ -108,6 +110,7 @@
             <div class="modal-content-wrapper">
               <p class="detail-price">${precioProducto(p)}</p>
               <h2 class="modal-title">${esc(p.name)}</h2>
+              ${!consultar(p) && stockTxt(p) ? `<p style="margin:0 0 12px;font-size:14px;color:#6b6b6b;">Stock: <b>${stockTxt(p)}</b></p>` : ''}
               <div class="detail-quantity-wrap"><div class="detail-quantity qty-container-responsive" style="margin-bottom:16px;padding:0 0 16px;border-bottom:1px solid #eee;">
                 <button class="qty-decrease qty-button-responsive">−</button><input type="number" class="qty-input qty-input-responsive" value="${min}" min="${min}"><button class="qty-increase qty-button-responsive">+</button>
               </div>${leyendaMinimoCompra(p)}</div>
@@ -138,7 +141,10 @@
     $('insGrid').addEventListener('click', e => {
       const o = e.target.closest('[data-open]'); if (o) { window.openProductDetail(Number(o.dataset.open)); return; }
       const d = e.target.closest('[data-d]');
-      if (d) { const i = d.parentElement.querySelector('input'), p = st.prods.find(x => x.id === Number(d.parentElement.dataset.id)); i.value = Math.max((p && p.compra_minima) || 1, (parseInt(i.value, 10) || 1) + Number(d.dataset.d)); return; }
+      if (d) { const i = d.parentElement.querySelector('input'), p = st.prods.find(x => x.id === Number(d.parentElement.dataset.id)); const tope = p && p.controla_stock && p.stock_cantidad < UMBRAL_ILIMITADO ? p.stock_cantidad : Infinity;
+        const nuevo = (parseInt(i.value, 10) || 1) + Number(d.dataset.d);
+        if (nuevo > tope) showToast(`Solo hay ${tope} disponible(s)`, 'error');
+        i.value = Math.min(tope, Math.max((p && p.compra_minima) || 1, nuevo)); return; }
       const a = e.target.closest('[data-add]'); if (a) agregar(Number(a.dataset.add), parseInt(a.parentElement.querySelector('input').value, 10));
     });
   }
