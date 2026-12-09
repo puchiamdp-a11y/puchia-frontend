@@ -2,6 +2,19 @@
 
 // Variables globales - ahora usando los datos compartidos de products-data.js
 let currentFilter = 'todas';
+
+// Slug de categoría (mismo criterio que products-data.js)
+const slugCat = n => String(n || '').toLowerCase().replace(/ñ/g, 'n');
+// Un producto pertenece a la categoría si CUALQUIERA de sus categorías coincide (no solo la primera)
+function productoEnCategoria(p, slug) {
+    if (slug === 'todas') return true;
+    if (Array.isArray(p.categorias) && p.categorias.length) return p.categorias.some(c => slugCat(c.nombre) === slug);
+    return p.category === slug;
+}
+function productosFiltrados() {
+    return allProducts.filter(p => productoEnCategoria(p, currentFilter));
+}
+
 let currentView = 'productos';
 
 function updateUIWithSettings() {
@@ -80,9 +93,7 @@ function loadAndRenderProducts() {
     }
 
     // Filtrar productos por categoría
-    const filtered = currentFilter === 'todas'
-        ? allProducts
-        : allProducts.filter(p => p.category === currentFilter);
+    const filtered = productosFiltrados();
 
     const grid = document.getElementById('productsGrid');
     if (!grid) return;
@@ -372,9 +383,7 @@ function filterProducts(category) {
     event.target.classList.add('active');
 
     // ✅ Use chunked rendering for filtered results
-    const filtered = currentFilter === 'todas'
-        ? allProducts
-        : allProducts.filter(p => p.category === currentFilter);
+    const filtered = productosFiltrados();
     renderProductsChunked(filtered);
 }
 
@@ -611,7 +620,7 @@ async function initProductsPage() {
 
     await Promise.all([productosListos, interfazLista]);
     // ✅ Use chunked rendering instead of monolithic
-    renderProductsChunked(allProducts);
+    renderProductsChunked(productosFiltrados());
     renderPromosChunked(promoProducts);
     startProductPolling();
 }
@@ -955,12 +964,12 @@ function renderCategoryFilters() {
 
   // Crear botón para cada categoría
   const categoryButtons = (categories || []).map(cat =>
-    `<button class="filter-btn" onclick="filterProducts('${cat.id}')">${cat.icon} ${cat.name}</button>`
+    `<button class="filter-btn${currentFilter === cat.id ? ' active' : ''}" onclick="filterProducts('${cat.id}')">${cat.icon} ${cat.name}</button>`
   ).join('');
 
   // Agregar después del botón "Todos"
   filtersBar.innerHTML = `
-    <button class="filter-btn active" onclick="filterProducts('todas')">Todos</button>
+    <button class="filter-btn${currentFilter === 'todas' ? ' active' : ''}" onclick="filterProducts('todas')">Todos</button>
     ${categoryButtons}
   `;
 }
