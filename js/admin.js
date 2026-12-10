@@ -3803,22 +3803,43 @@ async function guardarEditarOrden() {
 async function updateOrderStatus(orderId, newStatus) {
   try {
     const token = localStorage.getItem('puchia_admin_token');
+
+    // Al anular un pedido con seña, se pregunta si se devuelve (egreso en caja) o si la seña queda en caja
+    let devolverSena = false;
+    if (newStatus === 'anulado' || newStatus === 'rechazado') {
+      const orden = allOrdersData.find(o => o.id === orderId);
+      const sena = parseFloat(orden?.sena) || 0;
+      if (sena > 0 && orden.estado !== 'anulado') {
+        devolverSena = confirm(
+          `Vas a anular un pedido con una seña de $${sena.toFixed(2)}.\n\n` +
+          'Aceptar = SE DEVUELVE la seña: se registra un egreso en caja.\n' +
+          'Cancelar = NO se devuelve: la seña queda en caja como ingreso.\n\n(El pedido se anula en los dos casos.)'
+        );
+      }
+    }
+
     const response = await fetch(`${API_BASE_URL}/admin/ordenes/${orderId}/estado`, {
       method: 'PUT',
       headers: {
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ estado: newStatus })
+      body: JSON.stringify({ estado: newStatus, ...(devolverSena ? { devolver_sena: true } : {}) })
     });
 
+    const data = await response.json().catch(() => ({}));
     if (response.ok) {
       puchiaAlert('Estado del pedido actualizado', 'success');
+      if (data.aviso_caja) puchiaAlert(data.aviso_caja, 'warning');
       loadAllOrders();
       // Recargar transacciones de caja si el módulo está cargado
       if (typeof loadCajaTransacciones === 'function') {
         loadCajaTransacciones();
       }
+      if (typeof cargarSaldosPendientes === 'function') cargarSaldosPendientes();
+    } else {
+      puchiaAlert(data.error || 'No se pudo cambiar el estado del pedido', 'error');
+      loadAllOrders();   // vuelve a mostrar el estado real
     }
   } catch (error) {
     console.error('Error actualizando estado:', error);
@@ -3859,7 +3880,8 @@ async function confirmarEliminarOrden() {
       loadAllOrders();
     } else {
       const errorData = await response.json();
-      puchiaAlert(errorData.mensaje || 'Error al eliminar el pedido', 'error');
+      puchiaAlert(errorData.error || errorData.mensaje || 'Error al eliminar el pedido', 'error');
+      closeDeleteConfirm();
     }
   } catch (error) {
     console.error('Error eliminando pedido:', error);
