@@ -327,24 +327,24 @@ function renderPedidoEnCalendario(pedido) {
   const nombreCompleto = pedido.cliente_nombre || (pedido.cliente?.nombre) || 'Cliente';
   const nombrePrimero = nombreCompleto.split(' ')[0]; // Tomar solo el primer nombre
 
-  // Extraer palabras en mayúscula de las notas (intentar varios campos)
-  const notasField = pedido.anotacion || pedido.notas || pedido.observaciones || '';
-  const palabrasMayuscula = extraerPalabrasEnMayuscula(notasField);
+  // Temática: lo escrito en MAYÚSCULAS en las notas (misma lectura que la tabla de Pedidos)
+  const notasField = pedido.notas || '';
+  const tematica = extraerTematica(notasField);
 
-  // Formato: CÓDIGO NOMBRE - PALABRAS EN MAYÚSCULA
+  // Formato: CÓDIGO Nombre - TEMÁTICA
   let textoEvento = '';
   if (codigoCliente) textoEvento += codigoCliente + ' ';
   textoEvento += nombrePrimero;
-  if (palabrasMayuscula) textoEvento += ' - ' + palabrasMayuscula;
+  if (tematica) textoEvento += ' - ' + tematica;
 
-  const tooltip = [codigoCliente, nombreCompleto].filter(Boolean).join(' ')
-    + (notasField ? ' - ' + notasField.substring(0, 50) : '');
+  const tooltip = escaparHtmlTematica([codigoCliente, nombreCompleto].filter(Boolean).join(' ')
+    + (notasField ? ' - ' + notasField.substring(0, 50) : ''));
 
   return `
     <div onclick="abrirDetallesPedido(${pedido.id})"
          style="padding: 5px 7px; background: ${colorFondo}; color: ${colorTexto}; border-radius: 4px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid ${colorTexto}55; border-left: 5px solid ${colorTexto};"
          title="${tooltip}">
-      ${textoEvento}
+      ${escaparHtmlTematica(textoEvento)}
     </div>
   `;
 }
