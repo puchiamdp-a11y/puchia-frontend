@@ -2494,12 +2494,19 @@ async function guardarNuevoCliente() {
   }
 }
 
+// Texto del producto en los desplegables de pedidos: los de la zona Insumos llevan "INSUMO" adelante
+// para no confundirlos con un producto personalizado
+function etiquetaProductoOrden(p) {
+  const esInsumo = (p.categorias || []).some(c => c.es_insumos === true);
+  return `${esInsumo ? 'INSUMO · ' : ''}${p.nombre} - $${p.precio}`;
+}
+
 function agregarProductoRow() {
   const rowId = ordenManualRowCounter++;
   const tbody = document.getElementById('ordenItemsTable');
 
   const opciones = ordenManualProductos.map(p =>
-    `<option value="${p.id}" data-precio="${p.precio}">${p.nombre} - $${p.precio}</option>`
+    `<option value="${p.id}" data-precio="${p.precio}">${etiquetaProductoOrden(p)}</option>`
   ).join('');
 
   const tr = document.createElement('tr');
@@ -3566,7 +3573,7 @@ async function cargarProductosSelectEdicion() {
 
     if (ordenManualProductos && ordenManualProductos.length > 0) {
       const opciones = ordenManualProductos.map(p =>
-        `<option value="${p.id}" data-precio="${p.precio}" data-insumo-id="${p.insumo_id || ''}">${p.nombre} - $${p.precio}</option>`
+        `<option value="${p.id}" data-precio="${p.precio}" data-insumo-id="${p.insumo_id || ''}">${etiquetaProductoOrden(p)}</option>`
       ).join('');
       select.innerHTML += opciones;
     }
