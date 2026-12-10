@@ -334,7 +334,6 @@ async function renderCajaInterface() {
   renderCajaTransacciones();
   renderCajaCategorias();
   await updateCajaResumen();
-  cargarSaldosPendientes();
 
   // Establecer mes actual por defecto
   const ahora = new Date();
@@ -567,6 +566,7 @@ function formatearMonto(monto) {
 // Tarjetas: ingresos, egresos y saldo son del MES ACTUAL; efectivo y Mercado Pago son HISTÓRICOS.
 // Ninguna depende de los filtros de la tabla (el resumen gris de la tabla es el que sigue a los filtros).
 async function updateCajaResumen() {
+  cargarSaldosPendientes();   // cualquier cambio en la caja puede cambiar los saldos (y el globito rojo)
   const ahora = new Date();
 
   try {
