@@ -3977,7 +3977,7 @@ async function cargarCajaDelPedido(orden) {
   }
 }
 
-// ---------- Pantalla doble al entregar: pedido a la izquierda, caja a la derecha ----------
+// ---------- Pantalla doble al entregar: pedido a la izquierda, cobro a la derecha ----------
 let entregaCajaOrden = null;
 
 function cerrarEntregaCaja() {
@@ -3986,38 +3986,76 @@ function cerrarEntregaCaja() {
   document.body.style.overflow = '';
 }
 
+// Resumen compacto del pedido (columna izquierda)
+function htmlPedidoCompacto(orden) {
+  const e = escaparHtmlTematica;
+  const total = parseFloat(orden.total) || 0;
+  const sena = parseFloat(orden.sena) || 0;
+  const cod = orden.cliente_codigo || '';
+  const fechaEntrega = formatDateLong(orden.fecha_entrega) !== '—' ? formatDateLong(orden.fecha_entrega) : 'sin fecha';
+  const filas = (orden.items || []).map(it => {
+    const precio = parseFloat(it.precio_unitario) || 0, cant = it.cantidad || 0;
+    return `<tr>
+      <td style="padding: 6px 8px;">${e(it.producto?.nombre || it.nombre || 'Producto')}${it.atributos_json?.opcion ? `<div style="font-size: 12px; color: #7f1f6e;">${e(it.atributos_json.opcion)}</div>` : ''}</td>
+      <td style="padding: 6px 8px; text-align: center; white-space: nowrap;">× ${cant}</td>
+      <td style="padding: 6px 8px; text-align: right; white-space: nowrap;">$${(precio * cant).toLocaleString('es-AR', { minimumFractionDigits: 2 })}</td>
+    </tr>`;
+  }).join('');
+  const dinero = (n) => `$${n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const caja = (titulo, valor, color) => `<div style="flex: 1; background: #f7f7f8; border-radius: 6px; padding: 8px 10px;"><div style="font-size: 11px; color: #777; text-transform: uppercase;">${titulo}</div><div style="font-size: 15px; font-weight: 700; color: ${color};">${valor}</div></div>`;
+
+  return `
+    <div style="font-size: 14px; color: #333;">
+      <div style="font-size: 16px; font-weight: 700;">${e(orden.cliente_nombre)}</div>
+      <div style="font-size: 12px; color: #888; margin: 2px 0 12px;">${cod ? `Cliente ${e(cod)} · ` : ''}Pedido ${e(formatShortOrderId(orden))} · Entrega ${e(fechaEntrega)}</div>
+      <table style="width: 100%; border-collapse: collapse; font-size: 13px; border: 1px solid #eee; margin-bottom: 12px;">
+        <tbody>${filas || '<tr><td style="padding: 8px; color: #999;">Sin productos cargados</td></tr>'}</tbody>
+      </table>
+      ${orden.notas ? `<div style="background: #fff8d6; border-left: 3px solid #e0c200; border-radius: 4px; padding: 8px 10px; margin-bottom: 12px; font-size: 13px; white-space: pre-wrap;">${e(orden.notas)}</div>` : ''}
+      <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+        ${caja('Total', dinero(total), '#333')}
+        ${caja('Seña', dinero(sena), '#1f6e3d')}
+        ${caja('Resto', dinero(Math.max(0, total - sena)), '#9a5b00')}
+      </div>
+      ${orden.cliente_whatsapp ? `<div style="font-size: 12px; color: #777;">WhatsApp: ${e(orden.cliente_whatsapp)}</div>` : ''}
+    </div>`;
+}
+
 // Se llama al pasar un pedido a "Entregado". Si queda saldo por cobrar abre la pantalla doble; si no, no hace nada.
 async function abrirEntregaConCaja(orderId) {
   if (document.getElementById('entregaCajaOverlay')) return;
   try {
+    const token = localStorage.getItem('puchia_admin_token');
     const orden = (await (await fetch(`${API_BASE_URL}/admin/ordenes/${orderId}`, {
-      headers: { 'Authorization': `Bearer ${localStorage.getItem('puchia_admin_token')}` }
+      headers: { 'Authorization': `Bearer ${token}` }
     })).json()).data;
     if (!orden || orden.estado === 'anulado' || orden.estado === 'rechazado') return;
+    if (!orden.cliente_codigo) orden.cliente_codigo = (allOrdersData.find(o => o.id === orden.id) || {}).cliente_codigo;
     const movimientos = await pedirMovimientosDeCaja(`orden_id=${orden.id}&limite=100`);
     if (resumenCobroPedido(orden, movimientos).falta <= 0) return;   // nada que cobrar
 
     const overlay = document.createElement('div');
     overlay.id = 'entregaCajaOverlay';
-    overlay.style.cssText = 'position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 12px;';
+    overlay.style.cssText = 'position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; padding: 16px;';
     overlay.innerHTML = `
-      <div style="background: #fff; border-radius: 12px; width: 100%; max-width: 1400px; height: 94vh; display: flex; flex-direction: column; overflow: hidden;">
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: #7f1f6e; color: #fff;">
-          <strong style="font-size: 16px;">📦 Pedido entregado · cobrar el saldo</strong>
-          <button type="button" onclick="cerrarEntregaCaja()" style="background: transparent; border: 0; color: #fff; font-size: 24px; cursor: pointer; line-height: 1;" aria-label="Cerrar">×</button>
+      <div style="width: 100%; max-width: 980px; max-height: 92vh; display: flex; flex-direction: column;">
+        <div style="display: flex; justify-content: space-between; align-items: center; color: #fff; margin-bottom: 10px;">
+          <strong style="font-size: 15px;">Pedido entregado · cobrar el saldo</strong>
+          <button type="button" onclick="cerrarEntregaCaja()" style="background: transparent; border: 0; color: #fff; font-size: 22px; cursor: pointer; line-height: 1;" aria-label="Cerrar">✕</button>
         </div>
-        <div class="entrega-caja-cols" style="flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);">
-          <div id="entregaCajaPedido" style="overflow-y: auto; padding: 20px; border-right: 1px solid #e3e3e3;"></div>
-          <div id="entregaCajaDerecha" style="overflow-y: auto; padding: 20px; background: #fcfafc;"></div>
+        <div class="entrega-caja-cols" style="display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; min-height: 0; overflow-y: auto;">
+          <div style="background: #fff; border-radius: 10px; padding: 20px; align-self: start;">
+            <div style="font-size: 11px; font-weight: 700; color: #7f1f6e; text-transform: uppercase; margin-bottom: 10px;">Pedido</div>
+            ${htmlPedidoCompacto(orden)}
+          </div>
+          <div id="entregaCajaDerecha" style="background: #fff; border-radius: 10px; padding: 20px; align-self: start;"></div>
         </div>
       </div>
-      <style>@media (max-width: 900px) { #entregaCajaOverlay .entrega-caja-cols { grid-template-columns: 1fr !important; overflow-y: auto; } #entregaCajaOverlay .entrega-caja-cols > div { overflow: visible !important; } }</style>`;
+      <style>@media (max-width: 800px) { #entregaCajaOverlay .entrega-caja-cols { grid-template-columns: 1fr !important; } }</style>`;
     document.body.appendChild(overlay);
     document.body.style.overflow = 'hidden';
 
     entregaCajaOrden = orden;
-    const ordenVista = await viewOrder(orden.id, { destino: document.getElementById('entregaCajaPedido') });
-    if (ordenVista) entregaCajaOrden = ordenVista;   // trae el código de cliente resuelto
     await refrescarEntregaCaja();
   } catch (error) {
     console.error('Error abriendo la pantalla de entrega:', error);
@@ -4025,60 +4063,57 @@ async function abrirEntregaConCaja(orderId) {
   }
 }
 
-// Dibuja (o redibuja) la columna de caja: movimientos del pedido, formulario de cobro y últimos movimientos de la caja
+// Columna derecha: el mismo formulario simple de "Nueva transacción", ya cargado para cobrar el saldo
 async function refrescarEntregaCaja() {
   const cont = document.getElementById('entregaCajaDerecha');
   const orden = entregaCajaOrden;
   if (!cont || !orden) return;
   try {
-    const [delPedido, ultimos] = await Promise.all([
-      pedirMovimientosDeCaja(`orden_id=${orden.id}&limite=100`),
-      pedirMovimientosDeCaja('limite=12')
-    ]);
+    const movimientos = await pedirMovimientosDeCaja(`orden_id=${orden.id}&limite=100`);
     if (document.getElementById('entregaCajaDerecha') !== cont) return;
-    const { falta } = resumenCobroPedido(orden, delPedido);
+    const { total, cobrado, falta } = resumenCobroPedido(orden, movimientos);
     const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
     const codigo = orden.cliente_codigo || orden.id_unico;
 
-    const formulario = falta > 0 ? `
-      <form onsubmit="registrarCobroEntrega(event)" style="border: 2px solid #7f1f6e; border-radius: 8px; padding: 16px; margin: 16px 0; background: #fff;">
-        <div style="font-weight: 700; color: #5a1650; margin-bottom: 12px;">Cobrar saldo · PEDIDO ${escaparHtmlTematica(codigo)}</div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
-          <div class="form-group" style="margin: 0;"><label>Monto</label>
-            <input type="number" id="entregaMonto" step="0.01" min="0.01" max="${falta}" value="${falta}" required style="width: 100%;"></div>
-          <div class="form-group" style="margin: 0;"><label>Método</label>
-            <select id="entregaMetodo" style="width: 100%;"><option value="efectivo">💵 Efectivo</option><option value="mercado_pago">💳 Mercado Pago</option></select></div>
-          <div class="form-group" style="margin: 0;"><label>Fecha</label>
-            <input type="date" id="entregaFecha" value="${hoy}" max="${hoy}" required style="width: 100%;"></div>
-        </div>
-        <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap;">
-          <button type="button" class="btn btn-secondary" onclick="cerrarEntregaCaja()" title="El pedido queda en Saldos por cobrar (Caja)">Cobrar después</button>
-          <button type="submit" class="btn btn-primary">✓ Registrar cobro</button>
-        </div>
-      </form>` : `
-      <div style="border: 2px solid #2e9d57; background: #eaf7ee; color: #1f6e3d; border-radius: 8px; padding: 16px; margin: 16px 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-        <strong>✓ Pedido cobrado por completo</strong>
-        <button type="button" class="btn btn-primary" onclick="cerrarEntregaCaja()">Cerrar</button>
-      </div>`;
-
-    const filasUltimos = ultimos.slice().reverse().map(m => `
-      <tr style="${m.orden_id === orden.id ? 'background: #f3ecf5;' : ''}">
-        <td style="padding: 6px 10px; white-space: nowrap;">${cajaPedidoFecha(m.fecha_transaccion)}</td>
-        <td style="padding: 6px 10px;">${escaparHtmlTematica(m.descripcion || m.categoria?.nombre || '')}</td>
-        <td style="padding: 6px 10px; text-align: center;">${cajaPedidoMetodo(m.metodo_pago)}</td>
-        <td style="padding: 6px 10px; text-align: right; font-weight: 700; color: ${m.tipo === 'egreso' ? '#c62828' : '#1f6e3d'};">${m.tipo === 'egreso' ? '−' : ''}${cajaPedidoMoney(m.monto)}</td>
-      </tr>`).join('');
+    if (falta <= 0) {
+      cont.innerHTML = `
+        <div style="font-size: 11px; font-weight: 700; color: #7f1f6e; text-transform: uppercase; margin-bottom: 10px;">Cobro</div>
+        <div style="background: #eaf7ee; color: #1f6e3d; border-radius: 6px; padding: 12px; font-weight: 600; margin-bottom: 16px;">✓ Pedido cobrado por completo (${cajaPedidoMoney(cobrado)})</div>
+        <button type="button" class="btn btn-primary" onclick="cerrarEntregaCaja()">Cerrar</button>`;
+      return;
+    }
 
     cont.innerHTML = `
-      ${htmlMovimientosDePedido(orden, delPedido)}
-      ${formulario}
-      <div style="border: 1px solid #e3e3e3; border-radius: 8px; overflow: hidden; background: #fff;">
-        <div style="background: #f3ecf5; padding: 10px 14px; font-size: 12px; font-weight: 700; color: #5a1650; text-transform: uppercase;">📋 Últimos movimientos de la caja</div>
-        <table style="width: 100%; border-collapse: collapse; font-size: 13px;"><tbody>${filasUltimos || '<tr><td style="padding: 12px; color: #777;">Sin movimientos</td></tr>'}</tbody></table>
-      </div>`;
+      <div style="font-size: 11px; font-weight: 700; color: #7f1f6e; text-transform: uppercase; margin-bottom: 10px;">Cobro</div>
+      <div style="font-size: 13px; color: #555; margin-bottom: 14px;">Cobrado ${cajaPedidoMoney(cobrado)} de ${cajaPedidoMoney(total)} · falta <strong style="color: #c62828;">${cajaPedidoMoney(falta)}</strong></div>
+      <form onsubmit="registrarCobroEntrega(event)">
+        <div class="form-group">
+          <label for="entregaMonto">Monto ($) *</label>
+          <input type="number" id="entregaMonto" step="0.01" min="0.01" max="${falta}" value="${falta}" required />
+        </div>
+        <div class="form-group">
+          <label for="entregaMetodo">Método de pago *</label>
+          <select id="entregaMetodo" required>
+            <option value="efectivo">💵 Efectivo</option>
+            <option value="mercado_pago">💳 Mercado Pago</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="entregaFecha">Fecha</label>
+          <input type="date" id="entregaFecha" value="${hoy}" max="${hoy}" required />
+        </div>
+        <div class="form-group">
+          <label>Descripción</label>
+          <input type="text" value="PEDIDO ${escaparHtmlTematica(codigo)}" disabled />
+        </div>
+        <div style="display: flex; gap: 12px; margin-top: 20px;">
+          <button type="submit" class="btn btn-primary">Registrar</button>
+          <button type="button" class="btn btn-secondary" onclick="cerrarEntregaCaja()" title="El pedido queda en Saldos por cobrar (Caja)">Cobrar después</button>
+        </div>
+      </form>`;
   } catch (error) {
     console.error('Error cargando la caja del pedido:', error);
-    cont.innerHTML = '<div style="color:#c62828;">No se pudo cargar la caja. Podés cobrar el saldo después desde Caja → Saldos por cobrar.</div>';
+    cont.innerHTML = '<div style="color:#c62828;">No se pudo cargar el cobro. Podés cobrar el saldo después desde Caja → Saldos por cobrar.</div>';
   }
 }
 
@@ -4115,8 +4150,7 @@ async function registrarCobroEntrega(event) {
   }
 }
 
-// opts.destino: elemento donde dibujar el pedido (pantalla doble de entrega) en vez del modal de detalle
-async function viewOrder(id, opts = {}) {
+async function viewOrder(id) {
   try {
     const token = localStorage.getItem('puchia_admin_token');
     const response = await fetch(`${API_BASE_URL}/admin/ordenes/${id}`, {
@@ -4129,7 +4163,7 @@ async function viewOrder(id, opts = {}) {
 
     if (data.success) {
       const orden = data.data;
-      const modalContent = opts.destino || document.getElementById('productDetailContent');
+      const modalContent = document.getElementById('productDetailContent');
 
       // Guardar datos de orden (nueva o pasada) para usar en botones
       ordenCreadaId = orden.id;
@@ -4213,7 +4247,7 @@ async function viewOrder(id, opts = {}) {
           ` : ''}
 
           <!-- MOVIMIENTOS DE CAJA DE ESTE PEDIDO (se completa al abrir) -->
-          ${opts.destino ? '' : '<div id="ordenCajaPanel" style="margin-bottom: 20px;"></div>'}
+          <div id="ordenCajaPanel" style="margin-bottom: 20px;"></div>
 
           <!-- DATOS DEL CLIENTE (secundario, compacto) -->
           <div style="background: #f7f7f7; padding: 10px 14px; border-radius: 8px; font-size: 12px; color: #555; line-height: 1.9; display:flex; flex-wrap:wrap; column-gap:18px;">
@@ -4236,7 +4270,6 @@ async function viewOrder(id, opts = {}) {
         </div>
       `;
 
-      if (opts.destino) return orden;
       openProductDetail();
       cargarCajaDelPedido(orden);
     }
