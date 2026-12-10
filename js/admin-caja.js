@@ -211,7 +211,6 @@ async function renderCajaInterface() {
             <button class="menu-compartir-item" onclick="exportarPlantillaCaja()" title="Descarga un Excel con el encabezado para completar">📄 Descargar plantilla</button>
             <button class="menu-compartir-item" onclick="importarTransaccionesCaja()" title="Carga transacciones desde el Excel completado">📤 Importar</button>
             <hr style="border: none; border-top: 1px solid #eee; margin: 4px 0;">
-            <button class="menu-compartir-item" onclick="reconciliarOrdenesManual()">🔄 Sincronizar Órdenes</button>
           </div>
         </div>
       </div>
@@ -386,7 +385,7 @@ function renderCajaTransacciones() {
 
   tbody.innerHTML = transaccionesPagina.map(t => `
     <tr>
-      <td>${new Date(t.fecha_transaccion).toLocaleDateString('es-AR')}</td>
+      <td>${new Date(t.fecha_transaccion).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}</td>
       <td>
         <span style="padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600;
           background: ${t.tipo === 'ingreso' ? '#e6f4ea' : '#fce8e6'};
@@ -689,7 +688,7 @@ function abrirModalNuevaTransaccion() {
   document.getElementById('inputMetodoPagoTransaccion').value = 'efectivo';
 
   // Setear fecha actual por defecto
-  const hoy = new Date().toISOString().split('T')[0];
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
   document.getElementById('inputFechaTransaccion').value = hoy;
 
   // Limpiar indicador de tipo
@@ -779,7 +778,7 @@ async function editarTransaccion(id) {
   const montoEditado = transaccion.tipo === 'ingreso' ? transaccion.monto : -transaccion.monto;
   document.getElementById('inputMontoTransaccion').value = montoEditado;
   document.getElementById('inputDescripcionTransaccion').value = transaccion.descripcion || '';
-  document.getElementById('inputFechaTransaccion').value = new Date(transaccion.fecha_transaccion).toISOString().split('T')[0];
+  document.getElementById('inputFechaTransaccion').value = new Date(transaccion.fecha_transaccion).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
   document.getElementById('inputMetodoPagoTransaccion').value = transaccion.metodo_pago || 'efectivo';
 
   // Llenar selector de categorías
@@ -800,10 +799,13 @@ async function editarTransaccion(id) {
   document.getElementById('inputCategoriaTransaccion').addEventListener('change', actualizarTipoDetectado);
 
   // Pago de un pedido: solo se puede corregir la fecha
-  const deOrden = !!transaccion.orden_id;
+  // La seña es editable (salvo la categoría); otros movimientos de pedidos solo permiten cambiar la fecha
+  const esSena = transaccion.tipo_pago_orden === 'sena';
+  const deOrden = !!transaccion.orden_id && !esSena;
   cajaState.modalTransaccionDeOrden = deOrden;
   ['inputCategoriaTransaccion', 'inputMontoTransaccion', 'inputMetodoPagoTransaccion', 'inputDescripcionTransaccion']
     .forEach(campo => { document.getElementById(campo).disabled = deOrden; });
+  if (esSena) document.getElementById('inputCategoriaTransaccion').disabled = true;
   const aviso = document.getElementById('avisoTransaccionOrden');
   if (aviso) aviso.style.display = deOrden ? 'block' : 'none';
 
@@ -1159,7 +1161,7 @@ async function exportarReporteExcel() {
     // Obtener datos de exportación
     const [año, mes] = mesInput.split('-');
     const fecha_desde = `${año}-${mes}-01`;
-    const fecha_hasta = new Date(parseInt(año), parseInt(mes), 0).toISOString().split('T')[0];
+    const fecha_hasta = `${año}-${mes}-${String(new Date(Date.UTC(parseInt(año), parseInt(mes), 0)).getUTCDate()).padStart(2, '0')}`;
 
     const response = await fetch(`${API_BASE_URL}/admin/caja/reportes/datos?fecha_desde=${fecha_desde}&fecha_hasta=${fecha_hasta}`, {
       headers: {
@@ -1226,7 +1228,7 @@ function exportarMovimientosCaja() {
   if (!lista.length) { puchiaAlert('No hay movimientos para exportar con los filtros actuales', 'warning'); return; }
 
   lista.sort((a, b) => new Date(a.fecha_transaccion) - new Date(b.fecha_transaccion));
-  const fecha = (iso) => { const [y, m, d] = new Date(iso).toISOString().slice(0, 10).split('-'); return `${d}/${m}/${y}`; };   // día UTC, igual que los filtros
+  const fecha = (iso) => { const [y, m, d] = new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).split('-'); return `${d}/${m}/${y}`; };   // día de Argentina, igual que los filtros
   const filas = [CAJA_COLUMNAS_EXCEL, ...lista.map(t => [
     fecha(t.fecha_transaccion),
     t.categoria?.nombre || '',
