@@ -3889,6 +3889,62 @@ async function confirmarEliminarOrden() {
   }
 }
 
+// Movimientos de caja del pedido, dentro del detalle: fecha, concepto, método y monto, con lo cobrado y lo que falta
+async function cargarCajaDelPedido(orden) {
+  const panel = document.getElementById('ordenCajaPanel');
+  if (!panel) return;
+  panel.innerHTML = '<div style="color:#999;font-size:13px;">Cargando movimientos de caja…</div>';
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/caja/transacciones?orden_id=${orden.id}&limite=100`, {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('puchia_admin_token')}` }
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const movimientos = ((await response.json()).data || []).slice()
+      .sort((a, b) => new Date(a.fecha_transaccion) - new Date(b.fecha_transaccion));
+    if (document.getElementById('ordenCajaPanel') !== panel) return;   // se cerró o abrió otro pedido
+
+    const money = (n) => `$${Math.abs(parseFloat(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const fechaAR = (f) => new Date(f).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric' });
+    const concepto = (m) => m.tipo === 'egreso' ? 'Devolución'
+      : m.tipo_pago_orden === 'sena' ? 'Seña'
+      : (m.tipo_pago_orden === 'resto' || m.tipo_pago_orden === 'total_completo') ? 'Saldo cobrado'
+      : (m.categoria?.nombre || 'Ingreso');
+
+    const total = parseFloat(orden.total) || 0;
+    const cobrado = movimientos.filter(m => m.tipo === 'ingreso' && !m.anulado).reduce((s, m) => s + (parseFloat(m.monto) || 0), 0);
+    const falta = Math.max(0, Math.round((total - cobrado) * 100) / 100);
+    const anulado = orden.estado === 'anulado' || orden.estado === 'rechazado';
+    const codigo = orden.cliente_codigo || orden.id_unico;
+
+    const filas = movimientos.map(m => `
+      <tr>
+        <td style="padding: 7px 10px; white-space: nowrap;">${fechaAR(m.fecha_transaccion)}</td>
+        <td style="padding: 7px 10px; font-weight: 600;">${escaparHtmlTematica(concepto(m))}</td>
+        <td style="padding: 7px 10px; font-weight: 600; color: #7f1f6e;">${escaparHtmlTematica(codigo)}</td>
+        <td style="padding: 7px 10px; text-align: center;" title="${m.metodo_pago === 'mercado_pago' ? 'Mercado Pago' : 'Efectivo'}">${m.metodo_pago === 'mercado_pago' ? '💳' : '💵'}</td>
+        <td style="padding: 7px 10px; text-align: right; font-weight: 700; color: ${m.tipo === 'egreso' ? '#c62828' : '#1f6e3d'};">${m.tipo === 'egreso' ? '−' : ''}${money(m.monto)}</td>
+      </tr>`).join('');
+
+    panel.innerHTML = `
+      <div style="border: 1px solid #e3e3e3; border-radius: 8px; overflow: hidden;">
+        <div style="background: #f3ecf5; padding: 10px 14px; font-size: 12px; font-weight: 700; color: #5a1650; text-transform: uppercase;">💰 Movimientos de caja de este pedido</div>
+        ${movimientos.length ? `
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+            <tbody>${filas}</tbody>
+          </table>` : '<div style="padding: 12px 14px; color: #777; font-size: 14px;">Todavía no hay movimientos de caja para este pedido.</div>'}
+        <div style="display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 10px 14px; background: #fafafa; border-top: 1px solid #eee; font-size: 14px;">
+          <span>Total: <strong>${money(total)}</strong></span>
+          <span>Cobrado: <strong style="color: #1f6e3d;">${money(cobrado)}</strong></span>
+          ${anulado ? '' : `<span>Falta cobrar: <strong style="color: ${falta > 0 ? '#c62828' : '#1f6e3d'};">${falta > 0 ? money(falta) : 'nada ✓'}</strong></span>`}
+        </div>
+      </div>`;
+  } catch (error) {
+    console.error('Error cargando movimientos de caja del pedido:', error);
+    panel.innerHTML = '<div style="color:#c62828;font-size:13px;">No se pudieron cargar los movimientos de caja de este pedido.</div>';
+  }
+}
+
 async function viewOrder(id) {
   try {
     const token = localStorage.getItem('puchia_admin_token');
@@ -3985,6 +4041,9 @@ async function viewOrder(id) {
             </div>
           ` : ''}
 
+          <!-- MOVIMIENTOS DE CAJA DE ESTE PEDIDO (se completa al abrir) -->
+          <div id="ordenCajaPanel" style="margin-bottom: 20px;"></div>
+
           <!-- DATOS DEL CLIENTE (secundario, compacto) -->
           <div style="background: #f7f7f7; padding: 10px 14px; border-radius: 8px; font-size: 12px; color: #555; line-height: 1.9; display:flex; flex-wrap:wrap; column-gap:18px;">
             ${dato('WhatsApp:', orden.cliente_whatsapp)}
@@ -4007,6 +4066,7 @@ async function viewOrder(id) {
       `;
 
       openProductDetail();
+      cargarCajaDelPedido(orden);
     }
   } catch (error) {
     console.error('Error cargando orden:', error);
