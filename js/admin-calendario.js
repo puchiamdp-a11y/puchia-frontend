@@ -181,12 +181,13 @@ function renderCalendarioMensual() {
   const primerDia = new Date(year, month, 1);
   const ultimoDia = new Date(year, month + 1, 0);
   const diasMes = ultimoDia.getDate();
-  const diaInicio = primerDia.getDay();
+  // Semana de lunes a sábado (no se trabaja los domingos): columna 0 = lunes. Si el mes empieza en domingo, no hay huecos.
+  const diaInicio = primerDia.getDay() === 0 ? 0 : (primerDia.getDay() + 6) % 7;
 
   let html = `
-    <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: #b0bec5;">
+    <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; background: #b0bec5;">
       <!-- ENCABEZADOS -->
-      ${['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sab'].map(d =>
+      ${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sab'].map(d =>
         `<div style="background: #ede0f0; padding: 8px; text-align: center; font-weight: 700; font-size: 12px; color: #5a1650;">
           ${d}
         </div>`
@@ -201,6 +202,7 @@ function renderCalendarioMensual() {
   // Días del mes
   for (let dia = 1; dia <= diasMes; dia++) {
     const fecha = new Date(year, month, dia);
+    if (fecha.getDay() === 0) continue;   // sin domingos
     const fechaStr = fecha.toISOString().split('T')[0];
     const pedidosDia = calendarioState.pedidos.filter(p => p.fecha_entrega === fechaStr)
       .sort((a, b) => new Date(a.fecha_entrega) - new Date(b.fecha_entrega));
@@ -220,7 +222,22 @@ function renderCalendarioMensual() {
   }
 
   html += `</div>`;
+  html += avisoEntregasEnDomingo(year, month);
   return html;
+}
+
+// Como el domingo no se muestra, si un pedido tiene entrega ese día se avisa para que no quede oculto sin darse cuenta
+function avisoEntregasEnDomingo(year, month) {
+  const enDomingo = calendarioState.pedidos.filter(p => {
+    if (!p.fecha_entrega) return false;
+    const f = new Date(`${String(p.fecha_entrega).slice(0, 10)}T12:00:00`);
+    return f.getDay() === 0 && f.getFullYear() === year && f.getMonth() === month;
+  });
+  if (!enDomingo.length) return '';
+  const lista = enDomingo.map(p => `${p.id_unico || p.id} (${String(p.fecha_entrega).slice(8, 10)}/${String(p.fecha_entrega).slice(5, 7)})`).join(', ');
+  return `<div style="margin-top: 10px; background: #fff3cd; border: 1px solid #ffe69c; border-radius: 8px; padding: 8px 12px; font-size: 13px;">
+    ⚠️ ${enDomingo.length} ${enDomingo.length === 1 ? 'pedido tiene' : 'pedidos tienen'} fecha de entrega en domingo y no se ven en el calendario: ${lista}. Cambiales la fecha.
+  </div>`;
 }
 
 function renderCalendarioSemanal() {
@@ -230,17 +247,18 @@ function renderCalendarioSemanal() {
 
   const hoy = new Date(year, month, dia);
   const primerDiaSemana = new Date(hoy);
-  primerDiaSemana.setDate(hoy.getDate() - hoy.getDay());
+  // Semana de lunes a sábado; si hoy es domingo se muestra la semana que empieza mañana
+  primerDiaSemana.setDate(hoy.getDate() - (hoy.getDay() === 0 ? -1 : hoy.getDay() - 1));
 
   let html = `
-    <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background: #b0bec5;">
+    <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; background: #b0bec5;">
       <!-- ENCABEZADOS -->
   `;
 
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 6; i++) {
     const fecha = new Date(primerDiaSemana);
     fecha.setDate(fecha.getDate() + i);
-    const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sab'];
+    const dias = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sab'];
     const esHoy = fecha.toDateString() === new Date().toDateString();
 
     html += `
@@ -256,7 +274,7 @@ function renderCalendarioSemanal() {
   }
 
   // Días de la semana
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 6; i++) {
     const fecha = new Date(primerDiaSemana);
     fecha.setDate(fecha.getDate() + i);
     const fechaStr = fecha.toISOString().split('T')[0];

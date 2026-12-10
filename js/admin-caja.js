@@ -203,7 +203,13 @@ async function renderCajaInterface() {
     <!-- TAB: TRANSACCIONES -->
     <div id="tab-transacciones" class="tab-content">
       <div style="display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;">
-        <button class="btn btn-primary" onclick="abrirModalNuevaTransaccion()">➕ Nueva Transacción</button>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <button class="btn btn-primary" onclick="abrirModalNuevaTransaccion()">➕ Nueva Transacción</button>
+          <button class="btn btn-secondary" id="btnSaldosPendientes" onclick="toggleSaldosPendientes()" style="position: relative;" title="Pedidos entregados con saldo sin cobrar">
+            🧾 Saldos por cobrar
+            <span id="badgeSaldosPendientes" style="display: none; position: absolute; top: -8px; right: -8px; background: #e53935; color: #fff; border-radius: 999px; min-width: 20px; height: 20px; padding: 0 6px; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; box-sizing: border-box;">0</span>
+          </button>
+        </div>
         <div style="position: relative;">
           <button class="btn btn-secondary" onclick="toggleMenuCompartirCaja(event)" aria-haspopup="true">🔗 Compartir ▾</button>
           <div id="menuCompartirCaja" style="display: none; position: absolute; top: 100%; right: 0; z-index: 50; min-width: 230px; background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 6px;">
@@ -214,6 +220,9 @@ async function renderCajaInterface() {
           </div>
         </div>
       </div>
+
+      <!-- SALDOS POR COBRAR (se despliega con el botón) -->
+      <div id="panelSaldosPendientes" style="display: none; background: #fff; border: 1px solid #f3c4c4; border-radius: 8px; padding: 14px; margin-bottom: 16px;"></div>
 
       <!-- FILTROS -->
       <div class="caja-filtros-card">
@@ -321,6 +330,7 @@ async function renderCajaInterface() {
   renderCajaTransacciones();
   renderCajaCategorias();
   await updateCajaResumen();
+  cargarSaldosPendientes();
 
   // Establecer mes actual por defecto
   const ahora = new Date();
@@ -799,15 +809,14 @@ async function editarTransaccion(id) {
   document.getElementById('inputCategoriaTransaccion').addEventListener('change', actualizarTipoDetectado);
 
   // Pago de un pedido: solo se puede corregir la fecha
-  // La seña es editable (salvo la categoría); otros movimientos de pedidos solo permiten cambiar la fecha
+  // Todo es editable. En la seña la categoría queda fija y el monto también cambia la seña del pedido.
   const esSena = transaccion.tipo_pago_orden === 'sena';
-  const deOrden = !!transaccion.orden_id && !esSena;
-  cajaState.modalTransaccionDeOrden = deOrden;
+  cajaState.modalTransaccionDeOrden = false;
   ['inputCategoriaTransaccion', 'inputMontoTransaccion', 'inputMetodoPagoTransaccion', 'inputDescripcionTransaccion']
-    .forEach(campo => { document.getElementById(campo).disabled = deOrden; });
+    .forEach(campo => { document.getElementById(campo).disabled = false; });
   if (esSena) document.getElementById('inputCategoriaTransaccion').disabled = true;
   const aviso = document.getElementById('avisoTransaccionOrden');
-  if (aviso) aviso.style.display = deOrden ? 'block' : 'none';
+  if (aviso) aviso.style.display = esSena ? 'block' : 'none';
 
   modal.classList.add('show');
 }
@@ -827,10 +836,6 @@ async function eliminarTransaccion(id) {
       const error = await response.json();
       let mensaje = error.error || 'No se pudo eliminar la transacción';
 
-      if (response.status === 403) {
-        mensaje = 'No se pueden eliminar transacciones vinculadas a órdenes.\nEsta transacción está registrada como pago de una orden.';
-      }
-
       alert(`Error: ${mensaje}`);
       return;
     }
@@ -843,6 +848,129 @@ async function eliminarTransaccion(id) {
     console.error('❌ Error eliminando transacción:', error);
     alert('Error al eliminar la transacción');
   }
+}
+
+// ==================== SALDOS POR COBRAR (pedidos entregados con saldo pendiente) ====================
+const cajaSaldos = { pedidos: [], total: 0, abierto: false };
+const SALDO_DIAS_ALERTA = 7;   // pasada esa cantidad de días desde la entrega, se marca en rojo
+
+const cajaEsc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function cargarSaldosPendientes() {
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/caja/saldos-pendientes`, {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('puchia_admin_token')}` }
+    });
+    if (!response.ok) return;
+    const data = (await response.json()).data;
+    cajaSaldos.pedidos = data?.pedidos || [];
+    cajaSaldos.total = data?.total_pendiente || 0;
+
+    const badge = document.getElementById('badgeSaldosPendientes');
+    if (badge) {
+      badge.textContent = cajaSaldos.pedidos.length > 99 ? '99+' : cajaSaldos.pedidos.length;
+      badge.style.display = cajaSaldos.pedidos.length ? 'block' : 'none';
+    }
+    if (cajaSaldos.abierto) renderSaldosPendientes();
+  } catch (error) {
+    console.error('❌ Error cargando saldos pendientes:', error);
+  }
+}
+
+function toggleSaldosPendientes() {
+  cajaSaldos.abierto = !cajaSaldos.abierto;
+  const panel = document.getElementById('panelSaldosPendientes');
+  if (!panel) return;
+  panel.style.display = cajaSaldos.abierto ? 'block' : 'none';
+  if (cajaSaldos.abierto) renderSaldosPendientes();
+}
+
+function renderSaldosPendientes() {
+  const panel = document.getElementById('panelSaldosPendientes');
+  if (!panel) return;
+
+  if (!cajaSaldos.pedidos.length) {
+    panel.innerHTML = '<div style="color: #2e7d32; font-weight: 600;">✅ No hay pedidos entregados con saldo pendiente.</div>';
+    return;
+  }
+
+  const hoy = Date.now();
+  const filas = cajaSaldos.pedidos.map(p => {
+    const dias = Math.max(0, Math.floor((hoy - new Date(p.fecha_referencia).getTime()) / 86400000));
+    const vencido = dias > SALDO_DIAS_ALERTA;
+    return `
+      <tr>
+        <td style="font-weight: 600; color: #7f1f6e;">${cajaEsc(p.codigo_cliente || p.id_unico)}</td>
+        <td>${cajaEsc(p.cliente_nombre || '')}</td>
+        <td style="text-align: right;">${formatearMonto(p.total)}</td>
+        <td style="text-align: right;">${formatearMonto(p.cobrado)}</td>
+        <td style="text-align: right; font-weight: 700; color: #e53935;">${formatearMonto(p.saldo)}</td>
+        <td style="text-align: center; ${vencido ? 'color: #e53935; font-weight: 700;' : ''}">${dias === 0 ? 'hoy' : `hace ${dias} d`}</td>
+        <td style="text-align: right;"><button class="btn btn-small btn-primary" onclick="abrirCobroSaldo(${p.orden_id})">Cobrar</button></td>
+      </tr>`;
+  }).join('');
+
+  panel.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+      <strong>🧾 ${cajaSaldos.pedidos.length} ${cajaSaldos.pedidos.length === 1 ? 'pedido entregado' : 'pedidos entregados'} con saldo sin cobrar</strong>
+      <span style="color: #e53935; font-weight: 700;">Total pendiente: ${formatearMonto(cajaSaldos.total)}</span>
+    </div>
+    <div class="table-container" style="max-height: 320px; overflow-y: auto;">
+      <table style="width: 100%;">
+        <thead><tr><th>Cliente</th><th>Nombre</th><th style="text-align: right;">Total</th><th style="text-align: right;">Cobrado</th><th style="text-align: right;">Saldo</th><th style="text-align: center;">Entregado</th><th></th></tr></thead>
+        <tbody>${filas}</tbody>
+      </table>
+    </div>
+    <div style="font-size: 12px; color: #777; margin-top: 8px;">Saldo = total del pedido − lo cobrado en caja para ese pedido. Se rojea pasados ${SALDO_DIAS_ALERTA} días de la entrega.</div>`;
+}
+
+function abrirCobroSaldo(ordenId) {
+  const p = cajaSaldos.pedidos.find(x => x.orden_id === ordenId);
+  if (!p) return;
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+  cajaAbrirModal(`
+    <h3 style="margin: 0 0 4px; color: #7f1f6e;">Cobrar saldo</h3>
+    <div style="color: #555; margin-bottom: 16px; font-size: 14px;">PEDIDO ${cajaEsc(p.codigo_cliente || p.id_unico)} · ${cajaEsc(p.cliente_nombre || '')}<br>Saldo pendiente: <strong>${formatearMonto(p.saldo)}</strong></div>
+    <form onsubmit="confirmarCobroSaldo(event, ${p.orden_id})">
+      <div class="form-group"><label>Monto cobrado</label>
+        <input type="number" id="cobroMonto" step="0.01" min="0.01" max="${p.saldo}" value="${p.saldo}" required style="width: 100%;"></div>
+      <div class="form-group"><label>Método de pago</label>
+        <select id="cobroMetodo" style="width: 100%;"><option value="efectivo">💵 Efectivo</option><option value="mercado_pago">💳 Mercado Pago</option></select></div>
+      <div class="form-group"><label>Fecha</label>
+        <input type="date" id="cobroFecha" value="${hoy}" max="${hoy}" required style="width: 100%;"></div>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px;">
+        <button type="button" class="btn btn-secondary" onclick="cerrarModalImportacionCaja()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Registrar cobro</button>
+      </div>
+    </form>`);
+}
+
+async function confirmarCobroSaldo(event, ordenId) {
+  event.preventDefault();
+  return cajaEvitarDobleEnvio(`cobro-${ordenId}`, event, async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/admin/caja/ordenes/${ordenId}/cobrar-saldo`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('puchia_admin_token')}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          monto: parseFloat(document.getElementById('cobroMonto').value),
+          metodo_pago: document.getElementById('cobroMetodo').value,
+          fecha_transaccion: document.getElementById('cobroFecha').value
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) { alert(`Error: ${data.error || 'No se pudo registrar el cobro'}`); return; }
+      cerrarModalImportacionCaja();
+      puchiaAlert(data.message || 'Cobro registrado', 'success');
+      await loadCajaTransacciones();
+      renderCajaTransacciones();
+      updateCajaResumen();
+      cargarSaldosPendientes();
+    } catch (error) {
+      console.error('❌ Error registrando cobro:', error);
+      alert('Error al registrar el cobro');
+    }
+  });
 }
 
 // Evita que un doble clic envíe dos veces el mismo formulario (duplicaría el registro)
