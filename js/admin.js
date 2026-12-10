@@ -1845,6 +1845,7 @@ async function loadAllOrders() {
     }
     if (data.success && data.data) {
       allOrdersData = data.data;
+      allOrdersData.forEach(o => { o.tematica = extraerTematica(o.notas); });
       currentPage = 1;
       orderSortConfig = { field: 'created_at', direction: 'desc' }; // Reset sort
       applyOrderFilters(); // respeta la solapa y la búsqueda activas
@@ -1854,6 +1855,20 @@ async function loadAllOrders() {
   } catch (error) {
     console.error('Error cargando órdenes:', error);
   }
+}
+
+// Temática del pedido: en las notas, lo único escrito en MAYÚSCULAS (p. ej. "Cumple de Sofi. UNICORNIO y ARCOÍRIS" → "UNICORNIO · ARCOÍRIS")
+function extraerTematica(notas) {
+  if (!notas) return '';
+  const tramos = String(notas).match(/[A-ZÁÉÍÓÚÜÑ0-9][A-ZÁÉÍÓÚÜÑ0-9 &'’\-./]*/g) || [];
+  const validos = tramos
+    .map(t => t.trim().replace(/[\s\-./&]+$/, ''))
+    .filter(t => (t.match(/[A-ZÁÉÍÓÚÜÑ]/g) || []).length >= 2);   // descarta iniciales sueltas y números
+  return [...new Set(validos)].join(' · ');
+}
+
+function escaparHtmlTematica(texto) {
+  return String(texto ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 // Función para ordenar
@@ -1909,7 +1924,7 @@ function updateSortIndicators() {
     const fieldMap = {
       'Número': 'id',
       'Fecha': 'created_at',
-      'Cliente': 'cliente_nombre',
+      'Temática': 'tematica',
       'Resto': 'resto_a_pagar',
       'Total': 'total',
       'Estado': 'estado',
@@ -1967,7 +1982,7 @@ function renderOrders() {
       <tr class="table-row-responsive">
         <td style="padding: 8px 12px; font-weight: 600; color: #7f1f6e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="Pedido ${orden.id_unico}">${orden.cliente_codigo || '—'}</td>
         <td style="padding: 8px 12px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${fechaCompra}</td>
-        <td class="table-cell-cliente" title="Ver pedido completo"><a href="#" class="cliente-link-pedido" style="color:inherit;font-weight:600;text-decoration:none;cursor:pointer;" onclick="viewOrder(${orden.id}); return false;">${orden.cliente_nombre}</a></td>
+        <td class="table-cell-cliente" title="${escaparHtmlTematica(`Cliente: ${orden.cliente_nombre || ''} — ver pedido completo`)}"><a href="#" class="cliente-link-pedido" style="color:inherit;font-weight:600;text-decoration:none;cursor:pointer;" onclick="viewOrder(${orden.id}); return false;">${orden.tematica ? escaparHtmlTematica(orden.tematica) : '<span style="color:#aaa;font-weight:400;font-style:italic;">Sin temática</span>'}</a></td>
         <td style="padding: 8px 12px; text-align: right; font-weight: 600; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">$${sena.toFixed(2)}</td>
         <td style="padding: 8px 12px; text-align: right; font-weight: 600; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">$${restoPagar.toFixed(2)}</td>
         <td style="padding: 8px 12px; text-align: right; font-weight: 700; color: #7f1f6e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">$${total.toFixed(2)}</td>
@@ -2195,6 +2210,7 @@ function ordenEnSolapa(orden, key) {
 function ordenCoincideBusqueda(orden, q) {
   return (orden.id_unico || '').toLowerCase().includes(q) ||
     (orden.cliente_nombre || '').toLowerCase().includes(q) ||
+    (orden.tematica || '').toLowerCase().includes(q) ||
     (orden.cliente_codigo || '').toLowerCase().includes(q);
 }
 
@@ -3377,7 +3393,7 @@ async function abrirEditarOrden(id) {
     editTotalDiv.textContent = `$${parseFloat(orden.total).toFixed(2)}`;
     editOrdenCodeP.textContent = orden.id_unico;
     if (editNotasInput) {
-      editNotasInput.value = orden.anotacion || '';
+      editNotasInput.value = orden.notas || '';
     }
 
     console.log(`📍 [abrirEditarOrden] Datos del modal actualizados`);
