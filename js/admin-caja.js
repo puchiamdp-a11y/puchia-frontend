@@ -211,7 +211,6 @@ async function renderCajaInterface() {
             <button class="menu-compartir-item" onclick="exportarPlantillaCaja()" title="Descarga un Excel con el encabezado para completar">📄 Descargar plantilla</button>
             <button class="menu-compartir-item" onclick="importarTransaccionesCaja()" title="Carga transacciones desde el Excel completado">📤 Importar</button>
             <hr style="border: none; border-top: 1px solid #eee; margin: 4px 0;">
-            <button class="menu-compartir-item" onclick="reconciliarOrdenesManual()">🔄 Sincronizar Órdenes</button>
           </div>
         </div>
       </div>
@@ -800,10 +799,13 @@ async function editarTransaccion(id) {
   document.getElementById('inputCategoriaTransaccion').addEventListener('change', actualizarTipoDetectado);
 
   // Pago de un pedido: solo se puede corregir la fecha
-  const deOrden = !!transaccion.orden_id;
+  // La seña es editable (salvo la categoría); otros movimientos de pedidos solo permiten cambiar la fecha
+  const esSena = transaccion.tipo_pago_orden === 'sena';
+  const deOrden = !!transaccion.orden_id && !esSena;
   cajaState.modalTransaccionDeOrden = deOrden;
   ['inputCategoriaTransaccion', 'inputMontoTransaccion', 'inputMetodoPagoTransaccion', 'inputDescripcionTransaccion']
     .forEach(campo => { document.getElementById(campo).disabled = deOrden; });
+  if (esSena) document.getElementById('inputCategoriaTransaccion').disabled = true;
   const aviso = document.getElementById('avisoTransaccionOrden');
   if (aviso) aviso.style.display = deOrden ? 'block' : 'none';
 
