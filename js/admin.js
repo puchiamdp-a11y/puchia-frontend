@@ -3854,7 +3854,6 @@ async function updateOrderStatus(orderId, newStatus) {
       if (typeof loadCajaTransacciones === 'function') {
         loadCajaTransacciones();
       }
-      if (typeof cargarSaldosPendientes === 'function') cargarSaldosPendientes();
       // Al entregar con saldo pendiente: pantalla doble (pedido + caja) para cobrar en el momento
       if (newStatus === 'entregado') abrirEntregaConCaja(orderId);
     } else {
@@ -4108,12 +4107,12 @@ async function refrescarEntregaCaja() {
         </div>
         <div style="display: flex; gap: 12px; margin-top: 20px;">
           <button type="submit" class="btn btn-primary">Registrar</button>
-          <button type="button" class="btn btn-secondary" onclick="cerrarEntregaCaja()" title="El pedido queda en Saldos por cobrar (Caja)">Cobrar después</button>
+          <button type="button" class="btn btn-secondary" onclick="cerrarEntregaCaja()">Cancelar</button>
         </div>
       </form>`;
   } catch (error) {
     console.error('Error cargando la caja del pedido:', error);
-    cont.innerHTML = '<div style="color:#c62828;">No se pudo cargar el cobro. Podés cobrar el saldo después desde Caja → Saldos por cobrar.</div>';
+    cont.innerHTML = '<div style="color:#c62828;">No se pudo cargar el cobro. Cerrá esta pantalla y volvé a intentarlo.</div>';
   }
 }
 
@@ -4140,7 +4139,6 @@ async function registrarCobroEntrega(event) {
     await refrescarEntregaCaja();
     if (typeof loadCajaTransacciones === 'function') loadCajaTransacciones();
     if (typeof updateCajaResumen === 'function') updateCajaResumen();
-    if (typeof cargarSaldosPendientes === 'function') cargarSaldosPendientes();
   } catch (error) {
     console.error('Error registrando cobro:', error);
     puchiaAlert('Error al registrar el cobro', 'error');
