@@ -112,7 +112,8 @@ async function loadCajaCategorias() {
 // todo lo traído; si el filtro supera el tope se avisa para que el usuario acote las fechas.
 const CAJA_MAX_CARGA = 5000;
 
-async function loadCajaTransacciones(page = 1) {
+// Sin número de página se conserva la que se estaba viendo; los filtros nuevos piden la 1 explícitamente
+async function loadCajaTransacciones(page = cajaState.currentPage || 1) {
   try {
     // Construir query parameters
     const params = new URLSearchParams({
@@ -139,7 +140,10 @@ async function loadCajaTransacciones(page = 1) {
     cajaState.currentPage = page;
 
     console.log(`✅ ${cajaState.transacciones.length} transacciones cargadas (página ${page})`);
-    renderCajaTransacciones();
+    // Si había texto en el buscador se vuelve a aplicar (si no, la tabla mostraba todo con el buscador lleno)
+    const busquedaActiva = document.getElementById('filtroBusqueda')?.value;
+    if (busquedaActiva) filtrarTransaccionesLocal(busquedaActiva);
+    else renderCajaTransacciones();
   } catch (error) {
     console.error('❌ Error cargando transacciones:', error);
   }

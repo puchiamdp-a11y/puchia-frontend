@@ -222,6 +222,9 @@ document.getElementById('logoutBtn')?.addEventListener('click', () => {
 
 // ==================== NAVEGACIÓN ====================
 
+// Posición del scroll de cada sección del panel, para no perder el lugar al ir y venir (p. ej. Pedidos ↔ Caja)
+const scrollPorSeccion = {};
+
 function setupEventListeners() {
   // Menu toggle handler para Stock
   const menuToggle = document.querySelector('.menu-toggle');
@@ -240,6 +243,11 @@ function setupEventListeners() {
     link.addEventListener('click', (e) => {
       e.preventDefault();
       const page = link.dataset.page;
+
+      // Se recuerda en qué punto del scroll estaba la sección que se deja (para volver al mismo lugar)
+      const contenidoAdmin = document.querySelector('.admin-content');
+      const paginaAnterior = document.querySelector('.sidebar-nav a.active')?.dataset.page;
+      if (contenidoAdmin && paginaAnterior) scrollPorSeccion[paginaAnterior] = contenidoAdmin.scrollTop;
 
       // Remover activo de todos
       document.querySelectorAll('.sidebar-nav a').forEach(l => l.classList.remove('active'));
@@ -277,6 +285,8 @@ function setupEventListeners() {
       const pageElement = document.getElementById(`${page}-page`);
       if (pageElement) {
         pageElement.style.display = 'block';
+        // Vuelve al punto donde estaba (el contenido sigue en pantalla, solo se refresca por detrás)
+        if (contenidoAdmin) contenidoAdmin.scrollTop = scrollPorSeccion[page] || 0;
 
         // Cargar datos según página
         if (page === 'productos') {
@@ -1846,8 +1856,7 @@ async function loadAllOrders() {
     if (data.success && data.data) {
       allOrdersData = data.data;
       allOrdersData.forEach(o => { o.tematica = extraerTematica(o.notas); });
-      currentPage = 1;
-      orderSortConfig = { field: 'created_at', direction: 'desc' }; // Reset sort
+      // Se conservan la página y el orden que estaba viendo (renderOrders ajusta la página si ya no existe)
       applyOrderFilters(); // respeta la solapa y la búsqueda activas
       updateDashboardStatsFromOrders(); // Actualizar stats del dashboard
       console.log(`Órdenes cargadas: ${allOrdersData.length}`);
@@ -1871,17 +1880,9 @@ function escaparHtmlTematica(texto) {
   return String(texto ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-// Función para ordenar
-function sortOrders(field) {
-  // Si es el mismo campo, cambiar dirección
-  if (orderSortConfig.field === field) {
-    orderSortConfig.direction = orderSortConfig.direction === 'asc' ? 'desc' : 'asc';
-  } else {
-    orderSortConfig.field = field;
-    orderSortConfig.direction = 'desc'; // Default descending para campo nuevo
-  }
-
-  // Ordenar datos filtrados
+// Aplica a los pedidos filtrados el orden elegido (orderSortConfig)
+function ordenarPedidosFiltrados() {
+  const field = orderSortConfig.field;
   filteredOrdersData.sort((a, b) => {
     let aVal = a[field];
     let bVal = b[field];
@@ -1903,6 +1904,20 @@ function sortOrders(field) {
     const comparison = aVal > bVal ? 1 : -1;
     return orderSortConfig.direction === 'asc' ? comparison : -comparison;
   });
+
+}
+
+// Función para ordenar
+function sortOrders(field) {
+  // Si es el mismo campo, cambiar dirección
+  if (orderSortConfig.field === field) {
+    orderSortConfig.direction = orderSortConfig.direction === 'asc' ? 'desc' : 'asc';
+  } else {
+    orderSortConfig.field = field;
+    orderSortConfig.direction = 'desc'; // Default descending para campo nuevo
+  }
+
+  ordenarPedidosFiltrados();
 
   currentPage = 1; // Volver a página 1
   renderOrders();
@@ -1954,6 +1969,8 @@ function renderOrders() {
 
   // Calcular paginación
   const totalPages = Math.ceil(filteredOrdersData.length / ORDERS_PER_PAGE);
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
   const startIdx = (currentPage - 1) * ORDERS_PER_PAGE;
   const endIdx = startIdx + ORDERS_PER_PAGE;
   const paginatedOrders = filteredOrdersData.slice(startIdx, endIdx);
@@ -2243,6 +2260,7 @@ function applyOrderFilters() {
     }
     return ordenEnSolapa(o, ordersActiveTab);
   });
+  ordenarPedidosFiltrados();
   renderOrdersTabs();
   renderOrders();
 }
@@ -3837,6 +3855,8 @@ async function updateOrderStatus(orderId, newStatus) {
         loadCajaTransacciones();
       }
       if (typeof cargarSaldosPendientes === 'function') cargarSaldosPendientes();
+      // Al entregar con saldo pendiente: pantalla doble (pedido + caja) para cobrar en el momento
+      if (newStatus === 'entregado') abrirEntregaConCaja(orderId);
     } else {
       puchiaAlert(data.error || 'No se pudo cambiar el estado del pedido', 'error');
       loadAllOrders();   // vuelve a mostrar el estado real
@@ -3889,63 +3909,214 @@ async function confirmarEliminarOrden() {
   }
 }
 
-// Movimientos de caja del pedido, dentro del detalle: fecha, concepto, método y monto, con lo cobrado y lo que falta
+// ---------- Caja dentro del pedido ----------
+const cajaPedidoMoney = (n) => `$${Math.abs(parseFloat(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const cajaPedidoFecha = (f) => new Date(f).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric' });
+const cajaPedidoMetodo = (m) => m === 'mercado_pago' ? '💳' : '💵';
+
+async function pedirMovimientosDeCaja(query) {
+  const response = await fetch(`${API_BASE_URL}/admin/caja/transacciones?${query}`, {
+    headers: { 'Authorization': `Bearer ${localStorage.getItem('puchia_admin_token')}` }
+  });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return ((await response.json()).data || []).slice()
+    .sort((a, b) => new Date(a.fecha_transaccion) - new Date(b.fecha_transaccion));
+}
+
+// Cuánto lleva cobrado un pedido según su caja (ingresos no anulados) y cuánto falta
+function resumenCobroPedido(orden, movimientos) {
+  const total = parseFloat(orden.total) || 0;
+  const cobrado = movimientos.filter(m => m.tipo === 'ingreso' && !m.anulado).reduce((s, m) => s + (parseFloat(m.monto) || 0), 0);
+  const falta = Math.max(0, Math.round((total - cobrado) * 100) / 100);
+  return { total, cobrado, falta };
+}
+
+function htmlMovimientosDePedido(orden, movimientos) {
+  const concepto = (m) => m.tipo === 'egreso' ? 'Devolución'
+    : m.tipo_pago_orden === 'sena' ? 'Seña'
+    : (m.tipo_pago_orden === 'resto' || m.tipo_pago_orden === 'total_completo') ? 'Saldo cobrado'
+    : (m.categoria?.nombre || 'Ingreso');
+  const { total, cobrado, falta } = resumenCobroPedido(orden, movimientos);
+  const anulado = orden.estado === 'anulado' || orden.estado === 'rechazado';
+  const codigo = orden.cliente_codigo || orden.id_unico;
+
+  const filas = movimientos.map(m => `
+    <tr>
+      <td style="padding: 7px 10px; white-space: nowrap;">${cajaPedidoFecha(m.fecha_transaccion)}</td>
+      <td style="padding: 7px 10px; font-weight: 600;">${escaparHtmlTematica(concepto(m))}</td>
+      <td style="padding: 7px 10px; font-weight: 600; color: #7f1f6e;">${escaparHtmlTematica(codigo)}</td>
+      <td style="padding: 7px 10px; text-align: center;" title="${m.metodo_pago === 'mercado_pago' ? 'Mercado Pago' : 'Efectivo'}">${cajaPedidoMetodo(m.metodo_pago)}</td>
+      <td style="padding: 7px 10px; text-align: right; font-weight: 700; color: ${m.tipo === 'egreso' ? '#c62828' : '#1f6e3d'};">${m.tipo === 'egreso' ? '−' : ''}${cajaPedidoMoney(m.monto)}</td>
+    </tr>`).join('');
+
+  return `
+    <div style="border: 1px solid #e3e3e3; border-radius: 8px; overflow: hidden;">
+      <div style="background: #f3ecf5; padding: 10px 14px; font-size: 12px; font-weight: 700; color: #5a1650; text-transform: uppercase;">💰 Movimientos de caja de este pedido</div>
+      ${movimientos.length ? `<table style="width: 100%; border-collapse: collapse; font-size: 14px;"><tbody>${filas}</tbody></table>`
+        : '<div style="padding: 12px 14px; color: #777; font-size: 14px;">Todavía no hay movimientos de caja para este pedido.</div>'}
+      <div style="display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 10px 14px; background: #fafafa; border-top: 1px solid #eee; font-size: 14px;">
+        <span>Total: <strong>${cajaPedidoMoney(total)}</strong></span>
+        <span>Cobrado: <strong style="color: #1f6e3d;">${cajaPedidoMoney(cobrado)}</strong></span>
+        ${anulado ? '' : `<span>Falta cobrar: <strong style="color: ${falta > 0 ? '#c62828' : '#1f6e3d'};">${falta > 0 ? cajaPedidoMoney(falta) : 'nada ✓'}</strong></span>`}
+      </div>
+    </div>`;
+}
+
+// Movimientos de caja del pedido, dentro del detalle
 async function cargarCajaDelPedido(orden) {
   const panel = document.getElementById('ordenCajaPanel');
   if (!panel) return;
   panel.innerHTML = '<div style="color:#999;font-size:13px;">Cargando movimientos de caja…</div>';
-
   try {
-    const response = await fetch(`${API_BASE_URL}/admin/caja/transacciones?orden_id=${orden.id}&limite=100`, {
-      headers: { 'Authorization': `Bearer ${localStorage.getItem('puchia_admin_token')}` }
-    });
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const movimientos = ((await response.json()).data || []).slice()
-      .sort((a, b) => new Date(a.fecha_transaccion) - new Date(b.fecha_transaccion));
+    const movimientos = await pedirMovimientosDeCaja(`orden_id=${orden.id}&limite=100`);
     if (document.getElementById('ordenCajaPanel') !== panel) return;   // se cerró o abrió otro pedido
-
-    const money = (n) => `$${Math.abs(parseFloat(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    const fechaAR = (f) => new Date(f).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: 'numeric' });
-    const concepto = (m) => m.tipo === 'egreso' ? 'Devolución'
-      : m.tipo_pago_orden === 'sena' ? 'Seña'
-      : (m.tipo_pago_orden === 'resto' || m.tipo_pago_orden === 'total_completo') ? 'Saldo cobrado'
-      : (m.categoria?.nombre || 'Ingreso');
-
-    const total = parseFloat(orden.total) || 0;
-    const cobrado = movimientos.filter(m => m.tipo === 'ingreso' && !m.anulado).reduce((s, m) => s + (parseFloat(m.monto) || 0), 0);
-    const falta = Math.max(0, Math.round((total - cobrado) * 100) / 100);
-    const anulado = orden.estado === 'anulado' || orden.estado === 'rechazado';
-    const codigo = orden.cliente_codigo || orden.id_unico;
-
-    const filas = movimientos.map(m => `
-      <tr>
-        <td style="padding: 7px 10px; white-space: nowrap;">${fechaAR(m.fecha_transaccion)}</td>
-        <td style="padding: 7px 10px; font-weight: 600;">${escaparHtmlTematica(concepto(m))}</td>
-        <td style="padding: 7px 10px; font-weight: 600; color: #7f1f6e;">${escaparHtmlTematica(codigo)}</td>
-        <td style="padding: 7px 10px; text-align: center;" title="${m.metodo_pago === 'mercado_pago' ? 'Mercado Pago' : 'Efectivo'}">${m.metodo_pago === 'mercado_pago' ? '💳' : '💵'}</td>
-        <td style="padding: 7px 10px; text-align: right; font-weight: 700; color: ${m.tipo === 'egreso' ? '#c62828' : '#1f6e3d'};">${m.tipo === 'egreso' ? '−' : ''}${money(m.monto)}</td>
-      </tr>`).join('');
-
-    panel.innerHTML = `
-      <div style="border: 1px solid #e3e3e3; border-radius: 8px; overflow: hidden;">
-        <div style="background: #f3ecf5; padding: 10px 14px; font-size: 12px; font-weight: 700; color: #5a1650; text-transform: uppercase;">💰 Movimientos de caja de este pedido</div>
-        ${movimientos.length ? `
-          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-            <tbody>${filas}</tbody>
-          </table>` : '<div style="padding: 12px 14px; color: #777; font-size: 14px;">Todavía no hay movimientos de caja para este pedido.</div>'}
-        <div style="display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 10px 14px; background: #fafafa; border-top: 1px solid #eee; font-size: 14px;">
-          <span>Total: <strong>${money(total)}</strong></span>
-          <span>Cobrado: <strong style="color: #1f6e3d;">${money(cobrado)}</strong></span>
-          ${anulado ? '' : `<span>Falta cobrar: <strong style="color: ${falta > 0 ? '#c62828' : '#1f6e3d'};">${falta > 0 ? money(falta) : 'nada ✓'}</strong></span>`}
-        </div>
-      </div>`;
+    panel.innerHTML = htmlMovimientosDePedido(orden, movimientos);
   } catch (error) {
     console.error('Error cargando movimientos de caja del pedido:', error);
     panel.innerHTML = '<div style="color:#c62828;font-size:13px;">No se pudieron cargar los movimientos de caja de este pedido.</div>';
   }
 }
 
-async function viewOrder(id) {
+// ---------- Pantalla doble al entregar: pedido a la izquierda, caja a la derecha ----------
+let entregaCajaOrden = null;
+
+function cerrarEntregaCaja() {
+  document.getElementById('entregaCajaOverlay')?.remove();
+  entregaCajaOrden = null;
+  document.body.style.overflow = '';
+}
+
+// Se llama al pasar un pedido a "Entregado". Si queda saldo por cobrar abre la pantalla doble; si no, no hace nada.
+async function abrirEntregaConCaja(orderId) {
+  if (document.getElementById('entregaCajaOverlay')) return;
+  try {
+    const orden = (await (await fetch(`${API_BASE_URL}/admin/ordenes/${orderId}`, {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('puchia_admin_token')}` }
+    })).json()).data;
+    if (!orden || orden.estado === 'anulado' || orden.estado === 'rechazado') return;
+    const movimientos = await pedirMovimientosDeCaja(`orden_id=${orden.id}&limite=100`);
+    if (resumenCobroPedido(orden, movimientos).falta <= 0) return;   // nada que cobrar
+
+    const overlay = document.createElement('div');
+    overlay.id = 'entregaCajaOverlay';
+    overlay.style.cssText = 'position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 12px;';
+    overlay.innerHTML = `
+      <div style="background: #fff; border-radius: 12px; width: 100%; max-width: 1400px; height: 94vh; display: flex; flex-direction: column; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: #7f1f6e; color: #fff;">
+          <strong style="font-size: 16px;">📦 Pedido entregado · cobrar el saldo</strong>
+          <button type="button" onclick="cerrarEntregaCaja()" style="background: transparent; border: 0; color: #fff; font-size: 24px; cursor: pointer; line-height: 1;" aria-label="Cerrar">×</button>
+        </div>
+        <div class="entrega-caja-cols" style="flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);">
+          <div id="entregaCajaPedido" style="overflow-y: auto; padding: 20px; border-right: 1px solid #e3e3e3;"></div>
+          <div id="entregaCajaDerecha" style="overflow-y: auto; padding: 20px; background: #fcfafc;"></div>
+        </div>
+      </div>
+      <style>@media (max-width: 900px) { #entregaCajaOverlay .entrega-caja-cols { grid-template-columns: 1fr !important; overflow-y: auto; } #entregaCajaOverlay .entrega-caja-cols > div { overflow: visible !important; } }</style>`;
+    document.body.appendChild(overlay);
+    document.body.style.overflow = 'hidden';
+
+    entregaCajaOrden = orden;
+    const ordenVista = await viewOrder(orden.id, { destino: document.getElementById('entregaCajaPedido') });
+    if (ordenVista) entregaCajaOrden = ordenVista;   // trae el código de cliente resuelto
+    await refrescarEntregaCaja();
+  } catch (error) {
+    console.error('Error abriendo la pantalla de entrega:', error);
+    cerrarEntregaCaja();
+  }
+}
+
+// Dibuja (o redibuja) la columna de caja: movimientos del pedido, formulario de cobro y últimos movimientos de la caja
+async function refrescarEntregaCaja() {
+  const cont = document.getElementById('entregaCajaDerecha');
+  const orden = entregaCajaOrden;
+  if (!cont || !orden) return;
+  try {
+    const [delPedido, ultimos] = await Promise.all([
+      pedirMovimientosDeCaja(`orden_id=${orden.id}&limite=100`),
+      pedirMovimientosDeCaja('limite=12')
+    ]);
+    if (document.getElementById('entregaCajaDerecha') !== cont) return;
+    const { falta } = resumenCobroPedido(orden, delPedido);
+    const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+    const codigo = orden.cliente_codigo || orden.id_unico;
+
+    const formulario = falta > 0 ? `
+      <form onsubmit="registrarCobroEntrega(event)" style="border: 2px solid #7f1f6e; border-radius: 8px; padding: 16px; margin: 16px 0; background: #fff;">
+        <div style="font-weight: 700; color: #5a1650; margin-bottom: 12px;">Cobrar saldo · PEDIDO ${escaparHtmlTematica(codigo)}</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+          <div class="form-group" style="margin: 0;"><label>Monto</label>
+            <input type="number" id="entregaMonto" step="0.01" min="0.01" max="${falta}" value="${falta}" required style="width: 100%;"></div>
+          <div class="form-group" style="margin: 0;"><label>Método</label>
+            <select id="entregaMetodo" style="width: 100%;"><option value="efectivo">💵 Efectivo</option><option value="mercado_pago">💳 Mercado Pago</option></select></div>
+          <div class="form-group" style="margin: 0;"><label>Fecha</label>
+            <input type="date" id="entregaFecha" value="${hoy}" max="${hoy}" required style="width: 100%;"></div>
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary" onclick="cerrarEntregaCaja()" title="El pedido queda en Saldos por cobrar (Caja)">Cobrar después</button>
+          <button type="submit" class="btn btn-primary">✓ Registrar cobro</button>
+        </div>
+      </form>` : `
+      <div style="border: 2px solid #2e9d57; background: #eaf7ee; color: #1f6e3d; border-radius: 8px; padding: 16px; margin: 16px 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <strong>✓ Pedido cobrado por completo</strong>
+        <button type="button" class="btn btn-primary" onclick="cerrarEntregaCaja()">Cerrar</button>
+      </div>`;
+
+    const filasUltimos = ultimos.slice().reverse().map(m => `
+      <tr style="${m.orden_id === orden.id ? 'background: #f3ecf5;' : ''}">
+        <td style="padding: 6px 10px; white-space: nowrap;">${cajaPedidoFecha(m.fecha_transaccion)}</td>
+        <td style="padding: 6px 10px;">${escaparHtmlTematica(m.descripcion || m.categoria?.nombre || '')}</td>
+        <td style="padding: 6px 10px; text-align: center;">${cajaPedidoMetodo(m.metodo_pago)}</td>
+        <td style="padding: 6px 10px; text-align: right; font-weight: 700; color: ${m.tipo === 'egreso' ? '#c62828' : '#1f6e3d'};">${m.tipo === 'egreso' ? '−' : ''}${cajaPedidoMoney(m.monto)}</td>
+      </tr>`).join('');
+
+    cont.innerHTML = `
+      ${htmlMovimientosDePedido(orden, delPedido)}
+      ${formulario}
+      <div style="border: 1px solid #e3e3e3; border-radius: 8px; overflow: hidden; background: #fff;">
+        <div style="background: #f3ecf5; padding: 10px 14px; font-size: 12px; font-weight: 700; color: #5a1650; text-transform: uppercase;">📋 Últimos movimientos de la caja</div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px;"><tbody>${filasUltimos || '<tr><td style="padding: 12px; color: #777;">Sin movimientos</td></tr>'}</tbody></table>
+      </div>`;
+  } catch (error) {
+    console.error('Error cargando la caja del pedido:', error);
+    cont.innerHTML = '<div style="color:#c62828;">No se pudo cargar la caja. Podés cobrar el saldo después desde Caja → Saldos por cobrar.</div>';
+  }
+}
+
+let entregaCobrando = false;
+async function registrarCobroEntrega(event) {
+  event.preventDefault();
+  if (entregaCobrando || !entregaCajaOrden) return;
+  entregaCobrando = true;
+  const boton = event.submitter;
+  if (boton) boton.disabled = true;
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/caja/ordenes/${entregaCajaOrden.id}/cobrar-saldo`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('puchia_admin_token')}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        monto: parseFloat(document.getElementById('entregaMonto').value),
+        metodo_pago: document.getElementById('entregaMetodo').value,
+        fecha_transaccion: document.getElementById('entregaFecha').value
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) { puchiaAlert(data.error || 'No se pudo registrar el cobro', 'error'); return; }
+    puchiaAlert(data.message || 'Cobro registrado', 'success');
+    await refrescarEntregaCaja();
+    if (typeof loadCajaTransacciones === 'function') loadCajaTransacciones();
+    if (typeof updateCajaResumen === 'function') updateCajaResumen();
+    if (typeof cargarSaldosPendientes === 'function') cargarSaldosPendientes();
+  } catch (error) {
+    console.error('Error registrando cobro:', error);
+    puchiaAlert('Error al registrar el cobro', 'error');
+  } finally {
+    entregaCobrando = false;
+    if (boton) boton.disabled = false;
+  }
+}
+
+// opts.destino: elemento donde dibujar el pedido (pantalla doble de entrega) en vez del modal de detalle
+async function viewOrder(id, opts = {}) {
   try {
     const token = localStorage.getItem('puchia_admin_token');
     const response = await fetch(`${API_BASE_URL}/admin/ordenes/${id}`, {
@@ -3958,7 +4129,7 @@ async function viewOrder(id) {
 
     if (data.success) {
       const orden = data.data;
-      const modalContent = document.getElementById('productDetailContent');
+      const modalContent = opts.destino || document.getElementById('productDetailContent');
 
       // Guardar datos de orden (nueva o pasada) para usar en botones
       ordenCreadaId = orden.id;
@@ -4042,7 +4213,7 @@ async function viewOrder(id) {
           ` : ''}
 
           <!-- MOVIMIENTOS DE CAJA DE ESTE PEDIDO (se completa al abrir) -->
-          <div id="ordenCajaPanel" style="margin-bottom: 20px;"></div>
+          ${opts.destino ? '' : '<div id="ordenCajaPanel" style="margin-bottom: 20px;"></div>'}
 
           <!-- DATOS DEL CLIENTE (secundario, compacto) -->
           <div style="background: #f7f7f7; padding: 10px 14px; border-radius: 8px; font-size: 12px; color: #555; line-height: 1.9; display:flex; flex-wrap:wrap; column-gap:18px;">
@@ -4065,6 +4236,7 @@ async function viewOrder(id) {
         </div>
       `;
 
+      if (opts.destino) return orden;
       openProductDetail();
       cargarCajaDelPedido(orden);
     }
