@@ -213,6 +213,7 @@ async function renderCajaInterface() {
             🧾 Saldos por cobrar
             <span id="badgeSaldosPendientes" style="display: none; position: absolute; top: -8px; right: -8px; background: #e53935; color: #fff; border-radius: 999px; min-width: 20px; height: 20px; padding: 0 6px; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; box-sizing: border-box;">0</span>
           </button>
+          <button class="btn btn-secondary" onclick="abrirRevisionCaja()" title="Busca errores de carga (señas repetidas, cobros de más…). Solo mira, no modifica nada">🔎 Revisar caja</button>
         </div>
         <div style="position: relative;">
           <button class="btn btn-secondary" onclick="toggleMenuCompartirCaja(event)" aria-haspopup="true">🔗 Compartir ▾</button>
@@ -1785,3 +1786,89 @@ document.addEventListener('click', () => {
   const m = document.getElementById('menuCompartirCaja');
   if (m) m.style.display = 'none';
 });
+
+// ==================== REVISIÓN DE CAJA (solo lectura) ====================
+let cajaInformeTexto = '';
+
+async function abrirRevisionCaja() {
+  const modal = document.createElement('div');
+  modal.id = 'modalRevisionCaja';
+  modal.style.cssText = 'position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px;';
+  modal.innerHTML = '<div id="revisionCajaCuerpo" style="background: #fff; border-radius: 12px; padding: 22px; width: 100%; max-width: 860px; max-height: 88vh; overflow-y: auto; font-size: 14px;">Revisando la caja…</div>';
+  modal.addEventListener('click', (e) => { if (e.target === modal) cerrarRevisionCaja(); });
+  document.body.appendChild(modal);
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/caja/auditoria`, { headers: { 'Authorization': `Bearer ${localStorage.getItem('puchia_admin_token')}` } });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    renderRevisionCaja((await response.json()).data);
+  } catch (error) {
+    console.error('❌ Error en la revisión de caja:', error);
+    document.getElementById('revisionCajaCuerpo').innerHTML = '<p style="color:#c62828;">No se pudo hacer la revisión.</p><button class="btn btn-secondary" onclick="cerrarRevisionCaja()">Cerrar</button>';
+  }
+}
+
+function cerrarRevisionCaja() { document.getElementById('modalRevisionCaja')?.remove(); }
+
+function renderRevisionCaja(d) {
+  const $ = (n) => formatearMonto(n);
+  const f = (x) => new Date(x).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const m = (x) => `${f(x.fecha)} · ${x.metodo === 'mercado_pago' ? 'MP' : x.metodo === 'efectivo' ? 'Efectivo' : 'sin método'} · ${$(x.monto)}${x.descripcion ? ' · ' + x.descripcion : ''} (#${x.id})`;
+  const txt = [];
+  const secciones = [];
+
+  const seccion = (titulo, ayuda, items) => {
+    txt.push(`\n${titulo}: ${items.length}`);
+    if (!items.length) { secciones.push(`<div style="margin-top:14px;color:#2e7d32;">✓ ${cajaEsc(titulo)}: sin problemas</div>`); return; }
+    secciones.push(`<div style="margin-top:16px;"><div style="font-weight:700;color:#c62828;">⚠ ${cajaEsc(titulo)} (${items.length})</div>
+      <div style="font-size:12px;color:#777;margin:2px 0 6px;">${cajaEsc(ayuda)}</div>
+      ${items.map(i => `<div style="border:1px solid #eee;border-radius:6px;padding:8px 10px;margin-bottom:6px;">${i.html}</div>`).join('')}</div>`);
+    items.forEach(i => txt.push('- ' + i.txt));
+  };
+  const lista = (arr) => arr.map(x => `<div style="font-size:13px;">· ${cajaEsc(m(x))}</div>`).join('');
+
+  seccion('Señas repetidas', 'Un pedido tiene más de un movimiento de seña. Se puede eliminar el sobrante desde la tabla de Caja.',
+    d.senas_repetidas.map(x => ({
+      html: `<strong>${cajaEsc(x.codigo)}</strong> (${cajaEsc(x.pedido)}) · seña del pedido ${$(x.sena_del_pedido)} · sobran aprox. <strong style="color:#c62828;">${$(x.exceso_probable)}</strong>${lista(x.movimientos)}`,
+      txt: `${x.codigo} (${x.pedido}) seña del pedido ${x.sena_del_pedido}, sobran ~${x.exceso_probable}: ${x.movimientos.map(m).join(' | ')}` })));
+  seccion('Seña de caja distinta a la del pedido', 'La seña en caja no coincide con la que figura en el pedido.',
+    d.senas_distintas.map(x => ({ html: `<strong>${cajaEsc(x.codigo)}</strong> (${cajaEsc(x.pedido)}) · pedido ${$(x.sena_del_pedido)} · caja ${$(x.sena_en_caja)}`, txt: `${x.codigo} (${x.pedido}) pedido ${x.sena_del_pedido} caja ${x.sena_en_caja}` })));
+  seccion('Pedidos cobrados de más', 'La plata vinculada al pedido supera su total.',
+    d.cobrado_de_mas.map(x => ({
+      html: `<strong>${cajaEsc(x.codigo)}</strong> (${cajaEsc(x.pedido)}) · total ${$(x.total)} · cobrado ${$(x.cobrado)} · de más <strong style="color:#c62828;">${$(x.exceso)}</strong>${x.importado ? ' · (pedido importado)' : ''}${lista(x.movimientos)}`,
+      txt: `${x.codigo} (${x.pedido}) total ${x.total} cobrado ${x.cobrado} de más ${x.exceso}: ${x.movimientos.map(m).join(' | ')}` })));
+  seccion('Cobros a mano que no cierran con los pedidos del cliente', 'Cobros cargados a mano con un código de cliente que parecen el total del pedido en vez del resto, o que no entran en ningún saldo.',
+    d.manuales_dudosos.map(x => ({
+      html: `<strong>${cajaEsc(x.codigo_cliente)}</strong> · ${cajaEsc(m(x.movimiento))}<div style="font-size:13px;color:#c62828;">${x.motivos.map(cajaEsc).join('<br>')}</div>` +
+        x.pedidos.map(p => `<div style="font-size:12px;color:#555;">Pedido ${cajaEsc(p.pedido)} (${cajaEsc(p.estado)}) · total ${$(p.total)} · seña ${$(p.sena)} · cobrado vinculado ${$(p.cobrado_vinculado)} · falta ${$(p.restante)}</div>`).join(''),
+      txt: `${x.codigo_cliente}: ${m(x.movimiento)} → ${x.motivos.join(' / ')} | pedidos: ${x.pedidos.map(p => `${p.pedido} total ${p.total} seña ${p.sena} cobrado ${p.cobrado_vinculado}`).join('; ')}` })));
+  seccion('Cobros a mano repetidos', 'Mismo cliente, mismo monto y mismo día cargados más de una vez.',
+    d.manuales_repetidos.map(x => ({ html: `<strong>${cajaEsc(x.codigo_cliente)}</strong> · ${$(x.monto)} · ${cajaEsc(x.dia)} · cargado ${x.veces} veces`, txt: `${x.codigo_cliente} ${x.monto} ${x.dia} x${x.veces}` })));
+  seccion('Egresos con monto positivo', 'Un egreso que suma en vez de restar.', d.egresos_positivos.map(x => ({ html: cajaEsc(m(x)), txt: m(x) })));
+  seccion('Ingresos con monto negativo', 'Un ingreso que resta.', d.ingresos_negativos.map(x => ({ html: cajaEsc(m(x)), txt: m(x) })));
+  seccion('Movimientos sin método de pago', 'Se cuentan como efectivo.', d.sin_metodo.map(x => ({ html: cajaEsc(m(x)), txt: m(x) })));
+  seccion('Movimientos con fecha futura', 'Fecha posterior a mañana.', d.fecha_futura.map(x => ({ html: cajaEsc(m(x)), txt: m(x) })));
+
+  cajaInformeTexto = `REVISIÓN DE CAJA\nMercado Pago (suma registrada): ${d.totales.mercado_pago} | Efectivo: ${d.totales.efectivo} | Movimientos: ${d.totales.movimientos}\nExceso estimado en pedidos: ${d.exceso_estimado_en_pedidos}${txt.join('\n')}`;
+
+  document.getElementById('revisionCajaCuerpo').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <h3 style="margin:0;color:#7f1f6e;">🔎 Revisión de caja</h3>
+      <span style="font-size:12px;color:#777;">Solo lectura: no modifica nada</span>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+      <div style="flex:1;min-width:150px;background:#f7f7f8;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#777;">MERCADO PAGO (registrado)</div><strong>${$(d.totales.mercado_pago)}</strong></div>
+      <div style="flex:1;min-width:150px;background:#f7f7f8;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#777;">EFECTIVO (registrado)</div><strong>${$(d.totales.efectivo)}</strong></div>
+      <div style="flex:1;min-width:150px;background:#f7f7f8;border-radius:6px;padding:8px 10px;"><div style="font-size:11px;color:#777;">EXCESO ESTIMADO EN PEDIDOS</div><strong style="color:${d.exceso_estimado_en_pedidos > 0 ? '#c62828' : '#2e7d32'};">${$(d.exceso_estimado_en_pedidos)}</strong></div>
+    </div>
+    ${secciones.join('')}
+    <div style="display:flex;gap:10px;margin-top:20px;">
+      <button class="btn btn-primary" onclick="copiarInformeCaja(this)">Copiar informe</button>
+      <button class="btn btn-secondary" onclick="cerrarRevisionCaja()">Cerrar</button>
+    </div>`;
+}
+
+async function copiarInformeCaja(boton) {
+  try { await navigator.clipboard.writeText(cajaInformeTexto); boton.textContent = '✓ Copiado'; }
+  catch { puchiaAlert('No se pudo copiar. Seleccioná el texto a mano.', 'error'); }
+}
